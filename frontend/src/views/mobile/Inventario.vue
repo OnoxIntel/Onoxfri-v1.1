@@ -3,9 +3,14 @@
     <main class="mobile-page">
       <div class="page-header">
         <h1><i class="bi bi-box-seam"></i> Inventario</h1>
-        <button class="btn-add" @click="openModal()">
-          <i class="bi bi-plus-circle"></i> Nuevo
-        </button>
+        <div class="header-actions">
+          <button class="btn-add" @click="exportToPdf">
+            <i class="bi bi-filetype-pdf"></i>
+          </button>
+          <button class="btn-add" @click="openModal()">
+            <i class="bi bi-plus-circle"></i> Nuevo
+          </button>
+        </div>
       </div>
 
       <section class="kpis">
@@ -38,7 +43,10 @@
           </div>
           <div class="card-body">
             <div class="mobile-list">
-              <div v-if="filteredInventario.length === 0" class="empty">No hay productos</div>
+              <div v-if="filteredInventario.length === 0" class="empty">
+                <i class="bi bi-box-seam"></i>
+                <div>Sé el primero en empezar</div>
+              </div>
               <div v-for="item in filteredInventario" :key="item.id" class="list-item">
                 <div class="item-header">
                   <div class="item-title">
@@ -157,6 +165,7 @@
 
 <script setup>
 import { reactive, ref, onMounted, computed } from 'vue'
+import apiClient from '@/apiClient'
 
 const stats = reactive({ totalProductos: 0, stockBajo: 0, sinStock: 0, valorTotal: '0' })
 const inventario = ref([])
@@ -181,16 +190,20 @@ const getStockClass = (item) => {
   return 'ok'
 }
 
-const load = () => {
-  inventario.value = [
-    { id: 1, nombre: 'Laptop HP Pavilion', categoria: 'Electrónica', stockActual: 15, stockMinimo: 5, precio: 899.99, activo: true },
-    { id: 2, nombre: 'Mouse Logitech', categoria: 'Electrónica', stockActual: 3, stockMinimo: 10, precio: 29.99, activo: true },
-    { id: 3, nombre: 'Teclado Mecánico', categoria: 'Electrónica', stockActual: 0, stockMinimo: 5, precio: 79.99, activo: true },
-    { id: 4, nombre: 'Monitor Samsung 24"', categoria: 'Electrónica', stockActual: 8, stockMinimo: 3, precio: 199.99, activo: true },
-    { id: 5, nombre: 'Camiseta Deportiva', categoria: 'Ropa', stockActual: 50, stockMinimo: 20, precio: 24.99, activo: true },
-    { id: 6, nombre: 'Zapatillas Running', categoria: 'Deportes', stockActual: 2, stockMinimo: 8, precio: 89.99, activo: true },
-  ]
-  updateStats()
+const load = async () => {
+  try {
+    const { data } = await apiClient.get('/services')
+    const rows = data && data.success ? (data.data || []) : []
+    inventario.value = rows.map(s => ({
+      id: s.id,
+      nombre: s.nombre,
+      categoria: s.categoria,
+      stockActual: s.stock,
+      stockMinimo: s.stock_minimo,
+      precio: s.precio,
+      activo: s.activo,
+    }))
+  } catch { inventario.value = [] } finally { updateStats() }
 }
 
 const updateStats = () => {
@@ -213,17 +226,23 @@ const openModal = (item = null) => {
 
 const closeModal = () => { showModal.value = false }
 
-const saveItem = () => {
-  if (editMode.value) {
-    const index = inventario.value.findIndex(i => i.id === form.id)
-    if (index !== -1) {
-      inventario.value[index] = { ...form }
-    }
-  } else {
-    inventario.value.push({ ...form, id: Math.max(...inventario.value.map(i => i.id), 0) + 1 })
+const saveItem = async () => {
+  const payload = {
+    nombre: form.nombre,
+    precio: form.precio,
+    stock: form.stockActual,
+    stock_minimo: form.stockMinimo,
+    activo: form.activo,
   }
-  updateStats()
-  closeModal()
+  try {
+    if (editMode.value) {
+      await apiClient.put('/services', { ...payload }, { params: { id: form.id } })
+    } else {
+      await apiClient.post('/services', { ...payload })
+    }
+    await load()
+    closeModal()
+  } catch {}
 }
 
 const confirmDelete = (item) => {
@@ -231,22 +250,47 @@ const confirmDelete = (item) => {
   showDeleteModal.value = true
 }
 
-const deleteItem = () => {
-  inventario.value = inventario.value.filter(i => i.id !== itemToDelete.value.id)
-  updateStats()
-  showDeleteModal.value = false
+const deleteItem = async () => {
+  try {
+    await apiClient.delete('/services', { params: { id: itemToDelete.value.id } })
+    await load()
+  } catch {} finally { showDeleteModal.value = false }
 }
 
 onMounted(() => load())
+
+const exportToPdf = () => {
+  window.print()
+}
 </script>
 
 <style scoped>
-.mobile-layout { min-height: 100vh; background: linear-gradient(135deg, #0a0015 0%, #1a0030 50%, #0a0015 100%); padding-bottom: 80px; }
-.mobile-page { padding: 16px; }
+.mobile-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100%;
+  max-width: 100vw;
+  overflow: hidden;
+  background: linear-gradient(135deg, #0a0015 0%, #1a0030 50%, #0a0015 100%);
+}
+
+.mobile-page {
+  position: relative;
+  padding: 16px;
+  padding-bottom: 100px; /* espacio para la downbar */
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  flex: 1;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
 
 .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
 .page-header h1 { margin: 0; font-family: 'Orbitron', monospace; font-size: 1.4rem; color: #ffffff; display: flex; align-items: center; gap: 8px; }
-.btn-add { background: linear-gradient(135deg, #4B0082, #6B1FA8); color: #fff; border: none; padding: 10px 16px; border-radius: 10px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 0.9rem; }
+.header-actions { display: flex; align-items: center; gap: 8px; }
+.btn-add { background: linear-gradient(135deg, #4B0082, #6B1FA8); color: #fff; border: none; padding: 10px 12px; border-radius: 10px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 0.9rem; }
 
 .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
 .kpi { background: radial-gradient(120% 120% at 100% 0%, rgba(138,43,226,0.08), rgba(75,0,130,0.06) 40%, rgba(0,0,0,0.2) 100%); border: 2px solid rgba(138,43,226,0.35); border-radius: 12px; padding: 14px; }
@@ -290,8 +334,9 @@ onMounted(() => load())
 .btn-icon.delete { background: rgba(255,128,116,0.15); color: #ff8074; }
 
 .empty { color: #a89bb9; text-align: center; padding: 30px; font-size: 0.9rem; }
+.empty i { font-size: 2rem; display: block; margin-bottom: 10px; color: #bd93ff; }
 
-.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px; width: 100%; max-width: 100%; overflow-x: hidden; }
 .modal { background: linear-gradient(180deg, rgba(18,0,30,0.98), rgba(10,0,20,0.98)); border: 2px solid rgba(138,43,226,0.4); border-radius: 16px; width: 100%; max-width: 500px; max-height: 90vh; overflow: hidden; }
 .modal-small { max-width: 400px; }
 .modal-header { padding: 16px; background: linear-gradient(135deg, rgba(189,147,255,0.15), rgba(138,43,226,0.15)); border-bottom: 1px solid rgba(138,43,226,0.3); display: flex; justify-content: space-between; align-items: center; }

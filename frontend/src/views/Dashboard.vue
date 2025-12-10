@@ -24,7 +24,7 @@
       <div class="dashboard-stats">
         <div class="stat-card">
           <div class="stat-value">{{ stats.totalProductos || 0 }}</div>
-          <div class="stat-label">Productos Totales</div>
+          <div class="stat-label">Servicios Totales</div>
         </div>
 
         <div class="stat-card">
@@ -63,12 +63,12 @@
           </div>
         </div>
 
-        <!-- Gráfico de productos por categoría -->
+        <!-- Gráfico de servicios por categoría -->
         <div class="widget-card">
           <div class="widget-header">
             <h3 class="widget-title">
               <i class="fas fa-chart-pie"></i>
-              Productos por Categoría
+              Servicios por Categoría
             </h3>
           </div>
           <div class="widget-content">
@@ -82,14 +82,14 @@
           </div>
         </div>
 
-        <!-- Productos con stock bajo -->
+        <!-- Servicios con stock bajo -->
         <div class="widget-card">
           <div class="widget-header">
             <h3 class="widget-title">
               <i class="fas fa-exclamation-triangle"></i>
               Alertas de Stock
             </h3>
-            <router-link to="/productos" class="widget-action">
+            <router-link to="/servicios" class="widget-action">
               Ver Todos
             </router-link>
           </div>
@@ -111,7 +111,7 @@
             </div>
             <div v-else class="no-data">
               <i class="fas fa-check-circle"></i>
-              <p>Todos los productos tienen stock adecuado</p>
+              <p>Todos los servicios tienen stock adecuado</p>
             </div>
           </div>
         </div>
@@ -179,8 +179,11 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { Chart, registerables } from 'chart.js'
+
+Chart.register(...registerables)
 
 // Estado reactivo
 const isLoading = ref(false)
@@ -197,6 +200,8 @@ const productosStockBajo = ref([])
 // Aviso tras autenticación
 const authNotice = reactive({ visible: false, message: '' })
 const categoriaData = ref([])
+const categoriaChart = ref(null)
+let categoriaChartInstance = null
 const recentActivity = ref([
   {
     icon: 'fas fa-plus-circle',
@@ -258,6 +263,64 @@ const loadDashboardData = () => {
     { categoria: 'Audio', cantidad: 15 },
     { categoria: 'Cables', cantidad: 7 }
   ]
+  // crear/redibujar gráfico cuando se cargan los datos simulados
+  nextTick(() => { createCategoriaChart() })
+}
+
+const createCategoriaChart = () => {
+  if (categoriaChartInstance) {
+    categoriaChartInstance.destroy()
+    categoriaChartInstance = null
+  }
+
+  if (!categoriaChart.value || !categoriaData.value || !categoriaData.value.length) return
+
+  const ctx = categoriaChart.value.getContext('2d')
+  const labels = categoriaData.value.map(c => c.categoria)
+  const dataVals = categoriaData.value.map(c => c.cantidad)
+
+  categoriaChartInstance = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [
+        {
+          data: dataVals,
+          backgroundColor: [
+            'rgba(138, 43, 226, 0.8)',
+            'rgba(189, 147, 255, 0.8)',
+            'rgba(0, 200, 255, 0.8)',
+            'rgba(0, 230, 150, 0.8)',
+            'rgba(255, 193, 7, 0.8)'
+          ],
+          borderColor: '#1a0033',
+          borderWidth: 2
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { color: '#ffffff', font: { size: 12 } }
+        }
+      }
+    }
+  })
+}
+
+watch(categoriaData, (val) => {
+  if (val && val.length) {
+    nextTick(() => { createCategoriaChart() })
+  }
+})
+
+const handleResize = () => {
+  if (categoriaChartInstance) {
+    nextTick(() => { createCategoriaChart() })
+  }
 }
 
 // Métodos
@@ -272,6 +335,7 @@ const refreshData = () => {
 // Lifecycle
 onMounted(() => {
   loadDashboardData()
+  window.addEventListener('resize', handleResize)
   try {
     const raw = localStorage.getItem('onoxfri_user')
     if (raw) currentUser.value = JSON.parse(raw)
@@ -293,6 +357,11 @@ onMounted(() => {
       }
     }
   } catch {}
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize)
+  if (categoriaChartInstance) categoriaChartInstance.destroy()
 })
 </script>
 

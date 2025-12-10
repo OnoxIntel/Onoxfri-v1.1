@@ -22,18 +22,18 @@ try {
 
     $stmt = $pdo->prepare(
         'SELECT 
-            u.id, u.email, u.password_hash, u.is_active,
-            ur.role_id, r.name AS role_name,
-            e.id AS empresa_id, e.nombre_empresa AS empresa_nombre
+            u.id,
+            u.email,
+            u.password_hash,
+            u.is_active,
+            u.role_id,
+            r.name AS role_name,
+            u.empresa_id,
+            e.nombre_empresa AS empresa_nombre,
+            u.nombre AS name
          FROM users u
-         LEFT JOIN user_roles ur ON ur.user_id = u.id
-         LEFT JOIN roles r ON r.id = ur.role_id
-         LEFT JOIN (
-            SELECT usuario_id, MAX(id) AS empresa_id
-            FROM empresas
-            GROUP BY usuario_id
-         ) ue ON ue.usuario_id = u.id
-         LEFT JOIN empresas e ON e.id = ue.empresa_id
+         LEFT JOIN roles r ON r.id = u.role_id
+         LEFT JOIN empresas e ON e.id = u.empresa_id
          WHERE u.email = ?
          LIMIT 1'
     );

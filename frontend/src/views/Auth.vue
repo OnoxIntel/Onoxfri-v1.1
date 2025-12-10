@@ -19,10 +19,6 @@
             <i class="fas fa-sign-in-alt"></i>
             Iniciar Sesión
           </button>
-          <button :class="['tab-btn', { active: !isLoginMode }]" type="button" @click="activateRegister()">
-            <i class="fas fa-user-plus"></i>
-            Registrarse
-          </button>
         </div>
 
         <!-- Formulario -->
@@ -223,6 +219,15 @@
               <button v-if="isLoginMode" type="button" class="btn-ghost-futuristic" @click="resetPassword" :disabled="isLoading">
                 ¿Olvidaste tu contraseña?
               </button>
+              <button
+                v-if="isLoginMode"
+                type="button"
+                class="btn-ghost-futuristic"
+                @click="loginAsGuest"
+                :disabled="isLoading"
+              >
+                Acceder como invitado
+              </button>
             </div>
           </div>
 
@@ -337,10 +342,12 @@ const activateLogin = () => {
 }
 
 const activateRegister = () => {
-  isLoginMode.value = false
+  // Registro deshabilitado: mantener modo login y notificar
+  isLoginMode.value = true
   isChangeMode.value = false
   clearErrors()
   clearForm()
+  showToast('El registro está deshabilitado. Use credenciales provistas.', 'error')
 }
 
 const activateChange = () => {
@@ -434,6 +441,17 @@ const validateForm = () => {
 
   errors.value = newErrors
   return Object.keys(newErrors).length === 0
+}
+
+const loginAsGuest = async () => {
+  if (isLoading.value) return
+  isLoginMode.value = true
+  isChangeMode.value = false
+  clearErrors()
+  // Cambia estos valores por las credenciales reales de tu usuario demo
+  form.email = 'demo@onoxfri.local'
+  form.password = 'password'
+  await handleSubmit()
 }
 
 const showToast = (text, type = 'info', duration = 2500) => {

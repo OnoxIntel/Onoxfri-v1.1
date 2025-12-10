@@ -91,6 +91,17 @@ const getFloatingStyle = (index) => {
   overflow: hidden;
 }
 
+.main-content {
+  width: 100%;
+  max-width: 1100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
 .not-found-content {
   text-align: center;
   z-index: 2;

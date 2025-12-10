@@ -1,319 +1,475 @@
 <template>
   <div class="mobile-page">
-    <!-- Header -->
-    <div class="mobile-header">
+    <div class="top-bar">
       <button class="back-btn" @click="$router.back()">
         <i class="bi bi-arrow-left"></i>
       </button>
-      <h1><i class="bi bi-gear"></i> Configuración</h1>
+      <h1><i class="bi bi-question-circle"></i> Ayuda</h1>
       <div style="width: 40px;"></div>
     </div>
 
-    <!-- Content -->
     <div class="content-mobile">
-      <!-- Información de la Empresa -->
-      <div class="config-section-mobile">
-        <div class="section-header-mobile">
-          <i class="bi bi-building"></i>
-          <h2>Información de la Empresa</h2>
-        </div>
-        <div class="config-form">
-          <div class="form-group">
-            <label>Nombre de la Empresa</label>
-            <input type="text" v-model="config.empresa.nombre" placeholder="Mi Empresa S.A." />
-          </div>
-          <div class="form-group">
-            <label>RUC / NIT</label>
-            <input type="text" v-model="config.empresa.ruc" placeholder="20123456789" />
-          </div>
-          <div class="form-group">
-            <label>Teléfono</label>
-            <input type="text" v-model="config.empresa.telefono" placeholder="+51 999 999 999" />
-          </div>
-          <div class="form-group">
-            <label>Email</label>
-            <input type="email" v-model="config.empresa.email" placeholder="contacto@empresa.com" />
-          </div>
-          <div class="form-group">
-            <label>Dirección</label>
-            <input type="text" v-model="config.empresa.direccion" placeholder="Av. Principal 123, Lima" />
-          </div>
-        </div>
-      </div>
 
-      <!-- Apariencia -->
-      <div class="config-section-mobile">
+      <section class="help-section">
         <div class="section-header-mobile">
-          <i class="bi bi-palette"></i>
-          <h2>Apariencia</h2>
+          <i class="bi bi-info-circle"></i>
+          <h2>Bienvenido a ONOXFRI</h2>
         </div>
-        <div class="config-form">
-          <div class="form-group">
-            <label>Tema</label>
-            <select v-model="config.apariencia.tema">
-              <option value="dark">Oscuro</option>
-              <option value="light">Claro</option>
-              <option value="auto">Automático</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Color Principal</label>
-            <input type="color" v-model="config.apariencia.colorPrincipal" class="color-input-mobile" />
-          </div>
-          <div class="form-group">
-            <label>Tamaño de Fuente</label>
-            <select v-model="config.apariencia.fontSize">
-              <option value="small">Pequeño</option>
-              <option value="medium">Mediano</option>
-              <option value="large">Grande</option>
-            </select>
-          </div>
+        <div class="help-content-block">
+          <p>
+            ONOXFRI es un sistema de inventario inteligente pensado para negocios de
+            <span class="glow-tag"><i class="bi bi-play-fill glow-icon"></i> streaming</span>, servicios y productos
+            digitales. Centraliza el control de stock de cuentas, planes, perfiles, caja, pedidos, clientes y reportes
+            para que tengas una vista clara de todo tu negocio en tiempo real.
+          </p>
+          <p>
+            En este centro de ayuda encontrarás una explicación rápida de cada módulo y una guía de primeros pasos
+            para que puedas empezar a usar el sistema sin complicaciones.
+          </p>
         </div>
-      </div>
+      </section>
 
-      <!-- Notificaciones -->
-      <div class="config-section-mobile">
+      <section class="help-section">
         <div class="section-header-mobile">
-          <i class="bi bi-bell"></i>
-          <h2>Notificaciones</h2>
+          <i class="bi bi-1-circle"></i>
+          <h2>Primeros pasos en ONOXFRI</h2>
         </div>
-        <div class="toggles-list">
-          <div class="toggle-item-mobile">
-            <div class="toggle-info-mobile">
-              <strong>Stock Bajo</strong>
-              <p>Recibir alertas cuando el stock esté por debajo del mínimo</p>
-            </div>
-            <label class="toggle-switch-mobile">
-              <input type="checkbox" v-model="config.notificaciones.stockBajo" />
-              <span class="slider-mobile"></span>
-            </label>
-          </div>
-          <div class="toggle-item-mobile">
-            <div class="toggle-info-mobile">
-              <strong>Nuevos Pedidos</strong>
-              <p>Notificar cuando se registre un nuevo pedido</p>
-            </div>
-            <label class="toggle-switch-mobile">
-              <input type="checkbox" v-model="config.notificaciones.nuevosPedidos" />
-              <span class="slider-mobile"></span>
-            </label>
-          </div>
-          <div class="toggle-item-mobile">
-            <div class="toggle-info-mobile">
-              <strong>Reportes Diarios</strong>
-              <p>Enviar resumen diario de ventas por email</p>
-            </div>
-            <label class="toggle-switch-mobile">
-              <input type="checkbox" v-model="config.notificaciones.reportesDiarios" />
-              <span class="slider-mobile"></span>
-            </label>
-          </div>
+        <div class="help-content-block">
+          <h3 class="step-guide-title"><i class="bi bi-lightning-charge"></i> ¿Cómo empiezo?</h3>
+          <ol class="step-list">
+            <li class="step-item">
+              <span class="step-badge">1</span>
+              <div class="step-content">
+                <strong>Revisa el Dashboard:</strong>
+                <p>Mira los KPIs principales (servicios, stock, valor de inventario) para entender el estado actual.</p>
+              </div>
+            </li>
+            <li class="step-item">
+              <span class="step-badge">2</span>
+              <div class="step-content">
+                <strong>Configura tus servicios:</strong>
+                <p>
+                  Desde el módulo <em>Servicios</em> registra los servicios o planes que ofreces (plataformas, perfiles,
+                  combos), su precio y su stock mínimo.
+                </p>
+              </div>
+            </li>
+            <li class="step-item">
+              <span class="step-badge">3</span>
+              <div class="step-content">
+                <strong>Organiza por categorías y proveedores:</strong>
+                <p>Usa <em>Categorías</em> y <em>Proveedores</em> para mantener tu inventario ordenado.</p>
+              </div>
+            </li>
+            <li class="step-item">
+              <span class="step-badge">4</span>
+              <div class="step-content">
+                <strong>Registra tus primeros pedidos:</strong>
+                <p>En <em>Pedidos</em> crea movimientos que afecten el inventario y relaciona clientes si corresponde.</p>
+              </div>
+            </li>
+            <li class="step-item">
+              <span class="step-badge">5</span>
+              <div class="step-content">
+                <strong>Consulta reportes:</strong>
+                <p>
+                  En <em>Reportes</em> revisa el impacto de tus movimientos en inventario, pagos y
+                  <span class="glow-tag mini"><i class="bi bi-badge-hd glow-icon"></i> suscripciones</span>.
+                </p>
+              </div>
+            </li>
+          </ol>
         </div>
-      </div>
+      </section>
 
-      <!-- Seguridad -->
-      <div class="config-section-mobile">
+      <section class="help-section">
         <div class="section-header-mobile">
-          <i class="bi bi-shield-lock"></i>
-          <h2>Seguridad</h2>
+          <i class="bi bi-grid-1x2-fill"></i>
+          <h2>Guía de módulos principales</h2>
         </div>
-        <div class="toggles-list">
-          <div class="toggle-item-mobile">
-            <div class="toggle-info-mobile">
-              <strong>Autenticación de Dos Factores</strong>
-              <p>Requiere código adicional al iniciar sesión</p>
-            </div>
-            <label class="toggle-switch-mobile">
-              <input type="checkbox" v-model="config.seguridad.twoFactor" />
-              <span class="slider-mobile"></span>
-            </label>
+        <div class="modules-grid">
+          <div class="module-card">
+            <div class="module-icon"><i class="bi bi-speedometer2"></i></div>
+            <h3>Dashboard</h3>
+            <ul>
+              <li>Muestra un resumen del negocio en una sola pantalla.</li>
+              <li>Incluye KPIs de servicios, stock total, valor de inventario y empresas.</li>
+              <li>Ideal para ver el rendimiento de tus plataformas de streaming y planes más vendidos.</li>
+            </ul>
           </div>
-          <div class="toggle-item-mobile">
-            <div class="toggle-info-mobile">
-              <strong>Sesión Única</strong>
-              <p>Cerrar otras sesiones al iniciar sesión</p>
-            </div>
-            <label class="toggle-switch-mobile">
-              <input type="checkbox" v-model="config.seguridad.sesionUnica" />
-              <span class="slider-mobile"></span>
-            </label>
+          <div class="module-card">
+            <div class="module-icon"><i class="bi bi-box-seam"></i></div>
+            <h3>Inventario</h3>
+            <ul>
+              <li>Permite ver el <strong>stock actual</strong> de todos tus servicios/productos.</li>
+              <li>Te ayuda a detectar rápidamente <strong>quiebres de stock</strong> y exceso de inventario.</li>
+              <li>Controla el estado de las cuentas y perfiles activos.</li>
+            </ul>
           </div>
-          <div class="form-group">
-            <label>Tiempo de Inactividad (minutos)</label>
-            <input type="number" v-model="config.seguridad.tiempoInactividad" min="5" max="120" />
+          <div class="module-card">
+            <div class="module-icon"><i class="bi bi-broadcast"></i></div>
+            <h3>Servicios</h3>
+            <ul>
+              <li>Administra el <strong>catálogo de servicios</strong>: cuentas, perfiles, planes y combos de streaming.</li>
+              <li>Define precios, stock mínimo, categoría, proveedor o plataforma.</li>
+              <li>Es la base de los cálculos de stock y valor de inventario de tus suscripciones.</li>
+            </ul>
+          </div>
+          <div class="module-card">
+            <div class="module-icon"><i class="bi bi-bag-check"></i></div>
+            <h3>Pedidos</h3>
+            <ul>
+              <li>Registra movimientos que afectan el inventario (entradas/salidas).</li>
+              <li>Te permite seguir el flujo de pedidos de <strong>ventas</strong> y <strong>compras</strong> a lo largo del tiempo.</li>
+            </ul>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- Integraciones -->
-      <div class="config-section-mobile">
+      <section class="help-section">
         <div class="section-header-mobile">
-          <i class="bi bi-plug"></i>
-          <h2>Integraciones</h2>
+          <i class="bi bi-people"></i>
+          <h2>Clientes, Proveedores y Empresas</h2>
         </div>
-        <div class="integrations-list">
-          <div class="integration-card-mobile">
-            <div class="integration-icon-mobile">
-              <i class="bi bi-envelope"></i>
-            </div>
-            <div class="integration-info-mobile">
-              <h4>Email (SMTP)</h4>
-              <p>Configurar servidor de correo</p>
-            </div>
-            <button class="btn-config-mobile">Configurar</button>
+        <div class="modules-grid">
+          <div class="module-card">
+            <div class="module-icon"><i class="bi bi-person-lines-fill"></i></div>
+            <h3>Clientes</h3>
+            <ul>
+              <li>Almacena los datos de tus clientes.</li>
+              <li>Se relaciona con pedidos, pagos, renovaciones y reportes.</li>
+            </ul>
           </div>
-          <div class="integration-card-mobile">
-            <div class="integration-icon-mobile">
-              <i class="bi bi-whatsapp"></i>
-            </div>
-            <div class="integration-info-mobile">
-              <h4>WhatsApp Business</h4>
-              <p>Enviar notificaciones por WhatsApp</p>
-            </div>
-            <button class="btn-config-mobile">Configurar</button>
+          <div class="module-card">
+            <div class="module-icon"><i class="bi bi-truck"></i></div>
+            <h3>Proveedores</h3>
+            <ul>
+              <li>Registra quién te suministra cada servicio/producto.</li>
+              <li>Facilita la gestión de compras y reposiciones de stock.</li>
+            </ul>
           </div>
-          <div class="integration-card-mobile">
-            <div class="integration-icon-mobile">
-              <i class="bi bi-cloud"></i>
-            </div>
-            <div class="integration-info-mobile">
-              <h4>Backup en la Nube</h4>
-              <p>Respaldo automático de datos</p>
-            </div>
-            <button class="btn-config-mobile">Configurar</button>
+          <div class="module-card">
+            <div class="module-icon"><i class="bi bi-tags"></i></div>
+            <h3>Categorías</h3>
+            <ul>
+              <li>Agrupa servicios en categorías lógicas (por tipo, línea de negocio, etc.).</li>
+              <li>Ayuda a filtrar y analizar mejor la información en los reportes.</li>
+            </ul>
+          </div>
+          <div class="module-card">
+            <div class="module-icon"><i class="bi bi-building"></i></div>
+            <h3>Empresas</h3>
+            <ul>
+              <li>Define la información de la empresa que usa ONOXFRI.</li>
+              <li>Se utiliza en encabezados, reportes y otros módulos del sistema.</li>
+            </ul>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- Botones de Acción -->
-      <div class="actions-mobile">
-        <button class="btn-save-mobile" @click="saveConfig">
-          <i class="bi bi-check-circle"></i> Guardar Cambios
-        </button>
-        <button class="btn-cancel-mobile" @click="resetConfig">
-          <i class="bi bi-x-circle"></i> Cancelar
-        </button>
+      <section class="help-section">
+        <div class="section-header-mobile">
+          <i class="bi bi-cash-coin"></i>
+          <h2>Caja, Pagos, Suscripciones y Usuarios</h2>
+        </div>
+        <div class="modules-grid">
+          <div class="module-card">
+            <div class="module-icon"><i class="bi bi-cash-coin"></i></div>
+            <h3>Caja</h3>
+            <ul>
+              <li>Controla ingresos y egresos de dinero.</li>
+              <li>Permite revisar rápidamente el estado de la caja del día y cierres.</li>
+            </ul>
+          </div>
+          <div class="module-card">
+            <div class="module-icon"><i class="bi bi-credit-card"></i></div>
+            <h3>Pagos</h3>
+            <ul>
+              <li>Registra cobros a clientes y otros pagos relevantes (compras a proveedor).</li>
+              <li>Se integra con reportes financieros y de movimientos de caja.</li>
+            </ul>
+          </div>
+          <div class="module-card">
+            <div class="module-icon"><i class="bi bi-badge-hd"></i></div>
+            <h3>Suscripciones</h3>
+            <ul>
+              <li>Gestiona servicios que se cobran de forma recurrente.</li>
+              <li>Ayuda a llevar control de renovaciones, vencimientos y cuentas activas.</li>
+            </ul>
+          </div>
+          <div class="module-card">
+            <div class="module-icon"><i class="bi bi-people"></i></div>
+            <h3>Usuarios</h3>
+            <ul>
+              <li>Administra quién puede acceder al sistema.</li>
+              <li>Permite asignar roles y delimitar responsabilidades por usuario.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="help-section">
+        <div class="section-header-mobile">
+          <i class="bi bi-graph-up"></i>
+          <h2>Reportes y buenas prácticas</h2>
+        </div>
+        <div class="help-content-block">
+          <h3 class="block-title"><i class="bi bi-graph-up-arrow"></i> Reportes</h3>
+          <p>
+            En el módulo de reportes puedes generar informes de inventario, movimientos, suscripciones, pagos y más.
+            Los reportes se pueden exportar a PDF con el branding de ONOXFRI.
+          </p>
+          <ul>
+            <li>Usa los filtros de fecha para <strong>comparar periodos</strong> (día, semana, mes).</li>
+            <li>Combina filtros por tipo de reporte para enfocarte en un área específica.</li>
+            <li><strong>Exporta a PDF</strong> para compartir los resultados con tu equipo o gerencia.</li>
+          </ul>
+
+          <h3 class="block-title"><i class="bi bi-stars"></i> Buenas prácticas de uso</h3>
+          <ul>
+            <li>Registra siempre los movimientos (pedidos, pagos, suscripciones) <strong>el mismo día</strong>.</li>
+            <li>Revisa el <strong>Dashboard</strong> al inicio y al final de tu jornada.</li>
+            <li>Mantén actualizados tus servicios, categorías y proveedores.</li>
+            <li>Usa los reportes para detectar servicios con mejor rendimiento o menor rotación.</li>
+          </ul>
+        </div>
+      </section>
+
       </div>
-    </div>
   </div>
 </template>
 
 <script setup>
-import { reactive } from 'vue'
-import { useRouter } from 'vue-router'
-
-const router = useRouter()
-
-const config = reactive({
-  empresa: {
-    nombre: 'Onoxfri',
-    ruc: '20123456789',
-    telefono: '+51 999 999 999',
-    email: 'contacto@onoxfri.com',
-    direccion: 'Av. Principal 123, Lima'
-  },
-  apariencia: {
-    tema: 'dark',
-    colorPrincipal: '#8B5CF6',
-    fontSize: 'medium'
-  },
-  notificaciones: {
-    stockBajo: true,
-    nuevosPedidos: true,
-    reportesDiarios: false
-  },
-  seguridad: {
-    twoFactor: false,
-    sesionUnica: true,
-    tiempoInactividad: 30
-  }
-})
-
-const saveConfig = () => {
-  console.log('Guardando configuración:', config)
-  alert('Configuración guardada exitosamente')
-}
-
-const resetConfig = () => {
-  console.log('Cancelando cambios')
-  router.back()
-}
 </script>
 
 <style scoped>
-.mobile-page { 
-  height: 100vh; 
+/*
+  ==================================================================
+  AJUSTES DE LAYOUT GENERALES
+  ==================================================================
+*/
+.mobile-page {
+  min-height: 100vh;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 0 0, rgba(138,43,226,0.15), transparent 60%), #050010;
+  overflow: hidden; 
+}
+
+.top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: linear-gradient(135deg, #1a0033 0%, #0a001a 100%);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid rgba(138,43,226,0.3);
+  box-shadow: 0 4px 20px rgba(138,43,226,0.2);
+}
+.top-bar h1 {
+  margin: 0;
+  font-size: 1.3rem;
+  color: #ffffff;
+  font-family: 'Orbitron', monospace;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-grow: 1; /* Permite centrar el texto entre los elementos fijos */
+  justify-content: center;
+  padding-left: 20px; /* Compensa el ancho del botón para centrar mejor */
+}
+.back-btn {
+  background: rgba(138,43,226,0.2);
+  border: 1px solid rgba(189,147,255,0.3);
+  color: #ffffff;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.content-mobile {
+  flex: 1;
   overflow-y: auto;
-  overflow-x: hidden;
-  background: linear-gradient(180deg, #0a0014 0%, #1a0033 100%);
-  
-  /* Scrollbar styling */
-  scrollbar-width: thin;
-  scrollbar-color: rgba(138, 43, 226, 0.5) transparent;
+  padding: 12px 0 24px;
+  -webkit-overflow-scrolling: touch; 
 }
 
-.mobile-page::-webkit-scrollbar { width: 6px; }
-.mobile-page::-webkit-scrollbar-track { background: transparent; }
-.mobile-page::-webkit-scrollbar-thumb { 
-  background: linear-gradient(180deg, rgba(138, 43, 226, 0.6), rgba(189, 147, 255, 0.4)); 
-  border-radius: 10px; 
-}
-.mobile-page::-webkit-scrollbar-thumb:hover { 
-  background: linear-gradient(180deg, rgba(138, 43, 226, 0.8), rgba(189, 147, 255, 0.6)); 
+/*
+  ==================================================================
+  ESTILOS ESPECÍFICOS DE LA AYUDA
+  ==================================================================
+*/
+
+/* Reemplaza .config-section */
+.help-section { 
+    background: linear-gradient(180deg, rgba(18,0,30,0.88), rgba(10,0,20,0.88)); 
+    border: 1px solid rgba(138,43,226,0.25); 
+    border-radius: 18px; 
+    margin: 16px; 
+    padding: 20px; 
+    margin-bottom: 20px;
+    box-shadow: 0 8px 30px rgba(138,43,226,0.1); 
 }
 
-.mobile-header { 
-  position: sticky; 
-  top: 0; 
-  z-index: 100; 
-  background: linear-gradient(180deg, rgba(18,0,30,0.95), rgba(10,0,20,0.95)); 
-  backdrop-filter: blur(10px); 
-  padding: 16px; 
+/* Estilo para el header de cada sección */
+.section-header-mobile {
   display: flex; 
   align-items: center; 
-  justify-content: space-between; 
-  border-bottom: 1px solid rgba(138,43,226,0.3); 
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(138,43,226,0.4);
+  margin-bottom: 16px;
 }
-.mobile-header h1 { margin: 0; font-family: 'Orbitron', monospace; font-size: 1.2rem; color: #ffffff; display: flex; align-items: center; gap: 8px; }
-.back-btn { background: rgba(138,43,226,0.2); border: 1px solid rgba(189,147,255,0.3); color: #ffffff; width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; }
+.section-header-mobile i {
+    font-size: 1.5rem;
+    color: #bd93ff;
+    flex-shrink: 0;
+}
+.section-header-mobile h2 { 
+  margin: 0; 
+  color: #ffffff; 
+  font-size: 1.2rem; 
+  font-weight: 700;
+  line-height: 1.2;
+}
 
-.content-mobile { padding: 16px; padding-bottom: 80px; }
+/* Reemplaza .config-form */
+.help-content-block {
+    /* Clases de texto internas de las secciones */
+}
+.help-content-block p {
+    color: #d0c8e0; 
+    font-size: 0.95rem; 
+    line-height: 1.5;
+    margin-bottom: 12px;
+}
 
-.config-section-mobile { background: linear-gradient(180deg, rgba(18,0,30,0.85), rgba(10,0,20,0.85)); border: 2px solid rgba(138,43,226,0.35); border-radius: 16px; padding: 20px; margin-bottom: 16px; }
-.section-header-mobile { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 2px solid rgba(138,43,226,0.3); }
-.section-header-mobile i { font-size: 1.5rem; color: #bd93ff; }
-.section-header-mobile h2 { margin: 0; font-family: 'Space Grotesk', sans-serif; color: #ffffff; font-size: 1.1rem; }
+/*
+  ==================================================================
+  ELEMENTOS COMPARTIDOS (Se movieron estilos irrelevantes)
+  ==================================================================
+*/
 
-.config-form { display: flex; flex-direction: column; gap: 16px; }
-.form-group { display: flex; flex-direction: column; gap: 8px; }
-.form-group label { color: #f0e1ff; font-size: 0.9rem; font-weight: 600; }
-.form-group input, .form-group select { padding: 12px; border: 1px solid rgba(189,147,255,0.25); background: rgba(255,255,255,0.05); border-radius: 10px; color: #ffffff; font-size: 1rem; }
-.form-group input:focus, .form-group select:focus { outline: none; border-color: rgba(189,147,255,0.5); background: rgba(255,255,255,0.08); }
-.color-input-mobile { height: 50px; cursor: pointer; }
+/* Mantenidos desde el original ya que están bien diseñados */
+.glow-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  margin: 0 4px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: radial-gradient(circle at 0 0, rgba(129, 140, 248, 0.8), rgba(59, 130, 246, 0.2));
+  box-shadow: 0 0 14px rgba(129, 140, 248, 0.7);
+  color: #fff;
+}
+.glow-tag.mini { font-size: 0.7rem; padding: 2px 8px; }
+.glow-icon { color: #e5e7eb; text-shadow: 0 0 8px rgba(129, 140, 248, 0.9); }
 
-.toggles-list { display: flex; flex-direction: column; gap: 12px; }
-.toggle-item-mobile { display: flex; justify-content: space-between; align-items: center; padding: 14px; background: rgba(255,255,255,0.02); border: 1px solid rgba(189,147,255,0.15); border-radius: 12px; }
-.toggle-info-mobile { flex: 1; padding-right: 12px; }
-.toggle-info-mobile strong { display: block; color: #ffffff; font-size: 0.95rem; margin-bottom: 4px; }
-.toggle-info-mobile p { margin: 0; color: #a89bb9; font-size: 0.8rem; line-height: 1.3; }
+.step-guide-title { margin: 12px 0 16px; color: #bd93ff; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.step-list { list-style: none; padding: 0; margin: 0; position: relative; }
+.step-list::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 20px;
+  width: 2px;
+  height: 100%;
+  background: rgba(189,147,255,0.3);
+  z-index: 1;
+}
+.step-item {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 20px;
+  position: relative;
+  z-index: 2;
+  padding-left: 48px;
+}
+.step-badge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 36px;
+  height: 36px;
+  background: linear-gradient(135deg, #4B0082, #8B5CF6);
+  border: 2px solid #bd93ff;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 700;
+  box-shadow: 0 0 12px rgba(138,43,226,0.5);
+}
+.step-content {
+  background: rgba(255,255,255,0.04);
+  border-radius: 10px;
+  padding: 12px 16px;
+  flex-grow: 1;
+  border-left: 3px solid #8B5CF6;
+}
+.step-content strong { display: block; color: #ffffff; font-size: 0.95rem; margin-bottom: 4px; }
+.step-content p { margin: 0; color: #d0c8e0; font-size: 0.9rem; }
 
-.toggle-switch-mobile { position: relative; display: inline-block; width: 50px; height: 26px; flex-shrink: 0; }
-.toggle-switch-mobile input { opacity: 0; width: 0; height: 0; }
-.slider-mobile { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(255,255,255,0.1); border-radius: 26px; transition: .3s; }
-.slider-mobile:before { position: absolute; content: ""; height: 18px; width: 18px; left: 4px; bottom: 4px; background-color: #ffffff; border-radius: 50%; transition: .3s; }
-input:checked + .slider-mobile { background: linear-gradient(135deg, #4B0082, #8B5CF6); }
-input:checked + .slider-mobile:before { transform: translateX(24px); }
+.modules-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.module-card {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(189,147,255,0.15);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.module-icon {
+  width: 40px;
+  height: 40px;
+  background: linear-gradient(135deg, rgba(138,43,226,0.4), rgba(189,147,255,0.2));
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  color: #fff;
+  border: 1px solid rgba(189,147,255,0.4);
+}
+.module-card h3 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 1.05rem;
+  font-weight: 700;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  padding-bottom: 6px;
+}
+.module-card ul { list-style: none; padding: 0; margin: 0; font-size: 0.88rem; color: #c3bbd1; }
+.module-card ul li { margin-bottom: 4px; padding-left: 14px; position: relative; }
+.module-card ul li::before { content: '•'; color: #8B5CF6; font-weight: 900; position: absolute; left: 0; }
 
-.integrations-list { display: flex; flex-direction: column; gap: 12px; }
-.integration-card-mobile { background: rgba(255,255,255,0.02); border: 1px solid rgba(189,147,255,0.25); border-radius: 12px; padding: 16px; display: flex; align-items: center; gap: 12px; }
-.integration-icon-mobile { width: 50px; height: 50px; background: linear-gradient(135deg, rgba(138,43,226,0.3), rgba(189,147,255,0.2)); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: #bd93ff; flex-shrink: 0; }
-.integration-info-mobile { flex: 1; }
-.integration-info-mobile h4 { margin: 0; color: #ffffff; font-size: 0.95rem; margin-bottom: 2px; }
-.integration-info-mobile p { margin: 0; color: #a89bb9; font-size: 0.8rem; }
-.btn-config-mobile { background: linear-gradient(135deg, #4B0082, #6B1FA8); color: #fff; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; white-space: nowrap; }
+.block-title {
+  color: #f0e1ff;
+  font-size: 1rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  margin-bottom: 8px;
+}
 
-.actions-mobile { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
-.btn-save-mobile, .btn-cancel-mobile { padding: 14px; border: none; border-radius: 12px; font-weight: 600; font-size: 1rem; display: flex; align-items: center; justify-content: center; gap: 8px; }
-.btn-save-mobile { background: linear-gradient(135deg, #4B0082, #6B1FA8); color: #fff; box-shadow: 0 8px 24px rgba(138,43,226,0.25); }
-.btn-cancel-mobile { background: rgba(255,255,255,0.05); color: #ffffff; border: 1px solid rgba(189,147,255,0.3); }
+/* --- CLASES ELIMINADAS O INNECESARIAS EN ESTE CONTEXTO (Se mantienen si son usadas por el usuario pero se eliminan las no usadas) --- */
+/* Se eliminó: .form-group, .toggle, .toast-saved, .toggles-list, .toggle-item-mobile, .toggle-switch-mobile, .slider-mobile, .integrations-list, .integration-card-mobile, .actions-mobile, etc. */
 </style>

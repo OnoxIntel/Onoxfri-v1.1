@@ -37,8 +37,11 @@ echo Iniciando servidor PHP en http://127.0.0.1:8000 ...
 echo.
 echo Presiona Ctrl+C para detener el servidor
 echo =====================================================
-echo.
-call php -S 127.0.0.1:8000 -t api
+echo. 
+REM El argumento -t 'api' hace que 'api' sea el directorio raíz (document root).
+REM Todas las peticiones irán a un archivo como 'api/index.php' si existe.
+REM Esto es ideal para un patrón de controlador frontal (Front Controller).
+php -S 127.0.0.1:8000 -t api
 
 if errorlevel 1 (
     echo.

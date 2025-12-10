@@ -2,35 +2,16 @@
   <div class="mobile-layout">
     <main class="mobile-page">
       <div class="page-header">
-        <h1><i class="bi bi-tags"></i> Gestión de Categorías</h1>
+        <h1><i class="bi bi-tags"></i> Categorías</h1>
         <button class="btn-add" @click="openModal()">
-          <i class="bi bi-plus-circle"></i> Nueva
+          <i class="bi bi-plus-circle"></i> Nueva Categoría
         </button>
       </div>
 
-      <section class="kpis">
-        <div class="kpi">
-          <div class="kpi-label">Total Categorías</div>
-          <div class="kpi-value">{{ stats.totalCategorias }}</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Activas</div>
-          <div class="kpi-value">{{ stats.categoriasActivas }}</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Productos</div>
-          <div class="kpi-value">{{ stats.totalProductos }}</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Más Usada</div>
-          <div class="kpi-value" style="font-size: 1rem;">{{ stats.masUsada }}</div>
-        </div>
-      </section>
-
       <section class="table-section">
-        <div class="card">
+        <div class="card" v-if="filteredCategorias.length > 0">
           <div class="card-header">
-            <h3><i class="bi bi-table"></i> Categorías</h3>
+            <h3><i class="bi bi-table"></i> Lista de Categorías</h3>
             <div class="search-box">
               <i class="bi bi-search"></i>
               <input type="text" v-model="searchQuery" placeholder="Buscar..." />
@@ -38,7 +19,6 @@
           </div>
           <div class="card-body">
             <div class="mobile-list">
-              <div v-if="filteredCategorias.length === 0" class="empty">No hay categorías</div>
               <div v-for="categoria in filteredCategorias" :key="categoria.id" class="list-item">
                 <div class="item-header">
                   <div class="item-title">
@@ -52,11 +32,7 @@
                 <div class="item-info">
                   <div class="info-row">
                     <span class="label">Descripción:</span>
-                    <span class="value">{{ categoria.descripcion }}</span>
-                  </div>
-                  <div class="info-row">
-                    <span class="label">Productos:</span>
-                    <span class="value">{{ categoria.productos }}</span>
+                    <span class="value">{{ categoria.descripcion || '—' }}</span>
                   </div>
                 </div>
                 <div class="item-actions">
@@ -71,6 +47,11 @@
             </div>
           </div>
         </div>
+        <div v-else class="empty-body">
+          <i class="bi bi-tags"></i>
+          <div class="empty-title">Sé el primero en empezar</div>
+          <div class="empty-sub">Aún no hay categorías</div>
+        </div>
       </section>
 
       <!-- Modal Crear/Editar -->
@@ -79,7 +60,7 @@
           <div class="modal-header">
             <h3>
               <i :class="editMode ? 'bi bi-pencil' : 'bi bi-plus-circle'"></i>
-              {{ editMode ? 'Editar' : 'Nueva' }}
+              {{ editMode ? 'Editar Categoría' : 'Nueva Categoría' }}
             </h3>
             <button class="btn-close" @click="closeModal"><i class="bi bi-x"></i></button>
           </div>
@@ -117,8 +98,8 @@
             <h3><i class="bi bi-exclamation-triangle"></i> Confirmar</h3>
           </div>
           <div class="modal-body">
-            <p>¿Eliminar <strong>{{ categoriaToDelete?.nombre }}</strong>?</p>
-            <p class="warning-text">No se puede deshacer.</p>
+            <p>¿Eliminar la categoría <strong>{{ categoriaToDelete?.nombre }}</strong>?</p>
+            <p class="warning-text">Esta acción no se puede deshacer.</p>
             <div class="modal-actions">
               <button class="btn-cancel" @click="showDeleteModal = false">Cancelar</button>
               <button class="btn-delete" @click="deleteCategoria">
@@ -134,8 +115,9 @@
 
 <script setup>
 import { reactive, ref, computed } from 'vue'
+import apiClient from '@/apiClient'
 
-const stats = reactive({ totalCategorias: 0, categoriasActivas: 0, totalProductos: 0, masUsada: '-' })
+const stats = reactive({ totalCategorias: 0, categoriasActivas: 0 })
 const categorias = ref([])
 const searchQuery = ref('')
 const showModal = ref(false)
@@ -152,22 +134,26 @@ const filteredCategorias = computed(() => {
   )
 })
 
-const load = () => {
-  categorias.value = [
-    { id: 1, nombre: 'Electrónica', descripcion: 'Productos electrónicos y tecnología', productos: 25, activo: true },
-    { id: 2, nombre: 'Ropa', descripcion: 'Prendas de vestir y accesorios', productos: 18, activo: true },
-    { id: 3, nombre: 'Alimentos', descripcion: 'Productos alimenticios', productos: 12, activo: true },
-    { id: 4, nombre: 'Hogar', descripcion: 'Artículos para el hogar', productos: 8, activo: false },
-  ]
-  updateStats()
+const load = async () => {
+  try {
+    const { data } = await apiClient.get('/categories')
+    const rows = data && data.success ? (data.data || []) : []
+    categorias.value = rows.map(r => ({
+      id: r.id,
+      nombre: r.name,
+      descripcion: r.description || '',
+      activo: r.is_active ? true : false,
+    }))
+    updateStats()
+  } catch {
+    categorias.value = []
+    updateStats()
+  }
 }
 
 const updateStats = () => {
   stats.totalCategorias = categorias.value.length
   stats.categoriasActivas = categorias.value.filter(c => c.activo).length
-  stats.totalProductos = categorias.value.reduce((sum, c) => sum + c.productos, 0)
-  const masUsadaCat = categorias.value.reduce((max, c) => c.productos > max.productos ? c : max, categorias.value[0])
-  stats.masUsada = masUsadaCat ? masUsadaCat.nombre : '-'
 }
 
 const openModal = (categoria = null) => {
@@ -183,17 +169,16 @@ const openModal = (categoria = null) => {
 
 const closeModal = () => { showModal.value = false }
 
-const saveCategoria = () => {
-  if (editMode.value) {
-    const index = categorias.value.findIndex(c => c.id === form.id)
-    if (index !== -1) {
-      categorias.value[index] = { ...form, productos: categorias.value[index].productos }
+const saveCategoria = async () => {
+  try {
+    if (editMode.value) {
+      await apiClient.post('/categories/update.php', { name: form.nombre, description: form.descripcion, is_active: form.activo ? 1 : 0 }, { params: { id: form.id } })
+    } else {
+      await apiClient.post('/categories/create.php', { name: form.nombre, description: form.descripcion, is_active: form.activo ? 1 : 0 })
     }
-  } else {
-    categorias.value.push({ ...form, id: Math.max(...categorias.value.map(c => c.id), 0) + 1, productos: 0 })
-  }
-  updateStats()
-  closeModal()
+    await load()
+    closeModal()
+  } catch {}
 }
 
 const confirmDelete = (categoria) => {
@@ -201,10 +186,13 @@ const confirmDelete = (categoria) => {
   showDeleteModal.value = true
 }
 
-const deleteCategoria = () => {
-  categorias.value = categorias.value.filter(c => c.id !== categoriaToDelete.value.id)
-  updateStats()
-  showDeleteModal.value = false
+const deleteCategoria = async () => {
+  try {
+    await apiClient.delete('/categories/delete.php', { params: { id: categoriaToDelete.value.id } })
+    await load()
+  } catch {} finally {
+    showDeleteModal.value = false
+  }
 }
 
 load()

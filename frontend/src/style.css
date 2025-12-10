@@ -2,6 +2,16 @@
    ESTILOS GLOBALES ONOXFRI - TEMA FUTURISTA
    ===================================================== */
 
+/* Ajustes globales de documento (para evitar scroll duplicado) */
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: hidden; /* el scroll se gestiona en los contenedores internos (.page) */
+}
+
 /* Estilos adicionales específicos */
 .glass-effect {
   background: rgba(255, 255, 255, 0.1);

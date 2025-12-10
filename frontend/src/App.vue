@@ -18,12 +18,12 @@
        </header>
  
        <!-- Contenido principal -->
-       <main class="app-main" :class="{ 'no-sidebar': isLanding || isFullWidth }">
+       <main class="app-main" :class="{ 'no-sidebar': isLanding || isFullWidth, 'dashboard-full': isDashboard || isServicios || isProveedores || isInventario || isCategorias || isPedidos || isCaja || isReportes || isUsuarios || isClientes || isAyuda || isEmpresas || isPagos || isSuscripciones }">
          <router-view />
        </main>
 
        <!-- Floating AI Assistant Button -->
-       <template v-if="isDashboard">
+       <template v-if="isDashboard || isServicios || isProveedores || isInventario || isCategorias || isPedidos || isCaja || isReportes || isUsuarios || isClientes || isAyuda || isEmpresas">
          <button class="ai-fab" type="button" aria-label="Asistente IA" @click="showAi = true">
            <i class="fas fa-robot"></i>
          </button>
@@ -66,8 +66,22 @@
  const routeMetaDescription = computed(() => route.meta?.description || '')
  const isLanding = computed(() => route.name === 'landing')
  const isAuth = computed(() => route.name === 'auth')
- const isFullWidth = computed(() => Boolean(route.meta?.fullWidth))
  const isDashboard = computed(() => route.name === 'dashboard')
+ const isServicios = computed(() => route.name === 'servicios')
+ const isProveedores = computed(() => route.name === 'proveedores')
+ const isInventario = computed(() => route.name === 'inventario')
+ const isReportes = computed(() => route.name === 'reportes')
+ const isUsuarios = computed(() => route.name === 'usuarios')
+ const isCategorias = computed(() => route.name === 'categorias')
+ const isPedidos = computed(() => route.name === 'pedidos')
+ const isCaja = computed(() => route.name === 'caja')
+ const isClientes = computed(() => route.name === 'clientes')
+ const isPagos = computed(() => route.name === 'pagos')
+ const isSuscripciones = computed(() => route.name === 'suscripciones')
+ const isAyuda = computed(() => route.name === 'ayuda')
+ const isEmpresas = computed(() => route.name === 'empresas')
+ // fullWidth se ignora explícitamente para dashboard, para que no use 'no-sidebar'
+ const isFullWidth = computed(() => !isDashboard.value && Boolean(route.meta?.fullWidth))
 
  const currentTheme = computed(() => {
    return localStorage.getItem('onoxfri_theme') || 'dark'
@@ -94,24 +108,36 @@
    box-sizing: border-box;
  }
 
- html, body {
-   margin: 0;
-   padding: 0;
-   width: 100%;
-   height: 100%;
-   overflow: hidden;
-   font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-   background: #000;
- }
+ html {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: hidden; /* Sin scroll global */
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: hidden; /* Sin scroll global */
+  font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #000;
+}
 
  /* Contenedor principal */
  .onoxfri-container {
   position: relative;
-  width: 100%;
-  height: 100vh;
+  width: 100%; /* Ocupa todo el ancho */
+  height: 100%;
+  min-height: 100vh;
   background: #000;
   z-index: 1;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: hidden;
  }
 
  /* Fondo matrix animado */
@@ -158,12 +184,13 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: 100vh;
+  height: 100%;
   position: relative;
   margin: 0;
   padding: 0;
   z-index: 2;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: hidden;
 }
 
 /* =====================================================
@@ -322,12 +349,20 @@
 .app-main {
   flex: 1;
   display: flex;
-  flex-direction: column;
   margin-left: 0;
-  height: 100vh;
+  min-height: 0;
   position: relative;
+  padding: 2rem; /* Padding principal para el contenido por defecto */
   transition: margin-left 0.3s ease;
-  overflow: hidden;
+  overflow-y: hidden; /* Sin scroll en el main */
+  overflow-x: hidden;
+}
+
+/* Modo pantalla completa para el dashboard: permite que el layout propio del dashboard
+   (Sidebar + contenido) ocupe todo el espacio sin padding extra del main */
+.app-main.dashboard-full {
+  padding: 0;
+  /* El scroll ahora lo gestionan las vistas internas (.page), no este contenedor */
 }
 
 .sidebar-collapsed .app-main {
@@ -342,6 +377,9 @@
 /* Quitar margen cuando no hay sidebar (ej. Landing page) */
 .app-main.no-sidebar {
   margin-left: 0;
+  /* Vista full-width (landing): sin padding ni scroll aquí, lo gestiona la propia vista */
+  padding: 0;
+  overflow: hidden;
 }
 
 .main-container {
@@ -356,11 +394,9 @@
 .page-content {
   flex: 1;
   width: 100%;
-  position: relative;
-  overflow-y: auto;
+  overflow-y: hidden; /* Sin scroll interno */
   overflow-x: hidden;
   box-sizing: border-box;
-  padding: 2rem;
 }
 
 /* Scrollbar personalizado para el contenido */
@@ -519,7 +555,7 @@
   }
 
   .page-content {
-    padding: 1rem;
+    padding: 0; /* El padding se gestiona en .app-main */
   }
 }
 
@@ -534,7 +570,7 @@
   }
 
   .page-content {
-    padding: 0.5rem;
+    padding: 0; /* El padding se gestiona en .app-main */
   }
 }
 
@@ -632,7 +668,7 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  z-index: 1200;
+  z-index: 900; /* por debajo de los modales (1000) pero por encima del contenido normal */
   transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 .ai-fab:hover { transform: translateY(-2px) scale(1.03); }

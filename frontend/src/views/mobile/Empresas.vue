@@ -126,6 +126,10 @@
                 <input type="text" v-model="form.slogan" />
               </div>
               <div class="form-group">
+                <label>Logo (URL)</label>
+                <input type="url" v-model="form.logo" />
+              </div>
+              <div class="form-group">
                 <label>RUC/NIT *</label>
                 <input type="text" v-model="form.ruc" required />
               </div>
@@ -172,40 +176,36 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { reactive, ref, onMounted } from 'vue'
+import { empresaService } from '@/services/empresa.service'
 
 const showModal = ref(false)
 
 const empresa = reactive({
-  nombre: 'Tech Solutions SAC',
-  slogan: 'Innovación y Tecnología para tu Negocio',
-  logo: 'https://ui-avatars.com/api/?name=Tech+Solutions&size=200&background=4B0082&color=fff&bold=true',
-  ubicacion: 'Lima, Perú',
-  fundacion: '2015',
-  empleados: 50,
-  ruc: '20123456789',
-  email: 'contacto@techsolutions.com',
-  telefono: '+51 987 654 321',
-  website: 'https://techsolutions.com',
-  direccion: 'Av. Principal 123, San Isidro, Lima',
-  descripcion: 'Somos una empresa líder en soluciones tecnológicas, especializada en desarrollo de software, consultoría IT y transformación digital. Con más de 8 años de experiencia, ayudamos a empresas de todos los tamaños a alcanzar sus objetivos mediante la implementación de tecnologías innovadoras y soluciones personalizadas.',
-  proyectos: 150,
-  clientes: 85,
-  premios: 12,
-  crecimiento: 35,
-  equipo: [
-    { id: 1, nombre: 'Carlos Mendoza', cargo: 'CEO & Fundador', avatar: 'https://ui-avatars.com/api/?name=Carlos+Mendoza&size=100&background=6B1FA8&color=fff' },
-    { id: 2, nombre: 'Ana García', cargo: 'CTO', avatar: 'https://ui-avatars.com/api/?name=Ana+Garcia&size=100&background=8B5CF6&color=fff' },
-    { id: 3, nombre: 'Luis Torres', cargo: 'Director de Proyectos', avatar: 'https://ui-avatars.com/api/?name=Luis+Torres&size=100&background=A78BFA&color=fff' },
-    { id: 4, nombre: 'María Rodríguez', cargo: 'Gerente de Ventas', avatar: 'https://ui-avatars.com/api/?name=Maria+Rodriguez&size=100&background=C4B5FD&color=000' },
-    { id: 5, nombre: 'Pedro Sánchez', cargo: 'Líder de Desarrollo', avatar: 'https://ui-avatars.com/api/?name=Pedro+Sanchez&size=100&background=DDD6FE&color=000' },
-    { id: 6, nombre: 'Laura Fernández', cargo: 'Diseñadora UX/UI', avatar: 'https://ui-avatars.com/api/?name=Laura+Fernandez&size=100&background=EDE9FE&color=000' },
-  ]
+  id: null,
+  nombre: '',
+  slogan: '',
+  logo: '',
+  ubicacion: '',
+  fundacion: '',
+  empleados: 0,
+  ruc: '',
+  email: '',
+  telefono: '',
+  website: '',
+  direccion: '',
+  descripcion: '',
+  proyectos: 0,
+  clientes: 0,
+  premios: 0,
+  crecimiento: 0,
+  equipo: []
 })
 
 const form = reactive({
   nombre: '',
   slogan: '',
+  logo: '',
   ruc: '',
   email: '',
   telefono: '',
@@ -216,11 +216,46 @@ const form = reactive({
   descripcion: ''
 })
 
+const cargarEmpresa = async () => {
+  try {
+    const resp = await empresaService.getMyEmpresas()
+    const data = resp?.data || resp
+    if (!data) return
+
+    const e = Array.isArray(data) ? data[0] : data
+    if (!e) return
+
+    Object.assign(empresa, {
+      id: e.id ?? null,
+      nombre: e.nombre_empresa ?? e.nombre ?? '',
+      slogan: e.slogan ?? '',
+      logo: e.logo_url || empresa.logo,
+      ubicacion: e.ubicacion ?? '',
+      fundacion: e.fundacion ?? '',
+      empleados: e.empleados ?? 0,
+      ruc: e.ruc ?? '',
+      email: e.email ?? '',
+      telefono: e.telefono ?? '',
+      website: e.website ?? '',
+      direccion: e.direccion ?? '',
+      descripcion: e.descripcion ?? '',
+      proyectos: e.proyectos ?? 0,
+      clientes: e.clientes ?? 0,
+      premios: e.premios ?? 0,
+      crecimiento: e.crecimiento ?? 0,
+      equipo: Array.isArray(e.equipo) ? e.equipo : empresa.equipo,
+    })
+  } catch (e) {
+    // si falla, dejamos los valores por defecto (vacíos)
+  }
+}
+
 const editarEmpresa = () => {
   // Copiar datos actuales al formulario
   Object.assign(form, {
     nombre: empresa.nombre,
     slogan: empresa.slogan,
+    logo: empresa.logo,
     ruc: empresa.ruc,
     email: empresa.email,
     telefono: empresa.telefono,
@@ -237,11 +272,29 @@ const closeModal = () => {
   showModal.value = false
 }
 
-const guardarCambios = () => {
-  // Actualizar datos de la empresa
-  Object.assign(empresa, {
-    nombre: form.nombre,
+const guardarCambios = async () => {
+  if (!empresa.id) {
+    Object.assign(empresa, {
+      nombre: form.nombre,
+      slogan: form.slogan,
+      logo: form.logo,
+      ruc: form.ruc,
+      email: form.email,
+      telefono: form.telefono,
+      website: form.website,
+      ubicacion: form.ubicacion,
+      direccion: form.direccion,
+      empleados: form.empleados,
+      descripcion: form.descripcion
+    })
+    closeModal()
+    return
+  }
+
+  const payload = {
+    nombre_empresa: form.nombre,
     slogan: form.slogan,
+    logo_url: form.logo,
     ruc: form.ruc,
     email: form.email,
     telefono: form.telefono,
@@ -250,16 +303,46 @@ const guardarCambios = () => {
     direccion: form.direccion,
     empleados: form.empleados,
     descripcion: form.descripcion
-  })
+  }
+
+  try {
+    const resp = await empresaService.updateEmpresa(empresa.id, payload)
+    const updated = resp?.data || resp || {}
+
+    Object.assign(empresa, {
+      nombre: updated.nombre_empresa ?? form.nombre,
+      slogan: updated.slogan ?? form.slogan,
+      logo: updated.logo_url ?? form.logo,
+      ruc: updated.ruc ?? form.ruc,
+      email: updated.email ?? form.email,
+      telefono: updated.telefono ?? form.telefono,
+      website: updated.website ?? form.website,
+      ubicacion: updated.ubicacion ?? form.ubicacion,
+      direccion: updated.direccion ?? form.direccion,
+      empleados: updated.empleados ?? form.empleados,
+      descripcion: updated.descripcion ?? form.descripcion
+    })
+  } catch (e) {
+    // si falla, mantenemos los datos del formulario
+  }
+
   closeModal()
 }
+
+onMounted(() => {
+  cargarEmpresa()
+})
 </script>
 
 <style scoped>
 .mobile-layout {
   min-height: 100vh;
+  height: 100vh;
+  width: 100%;
   background: linear-gradient(135deg, #0a0015 0%, #1a0030 50%, #0a0015 100%);
   padding-bottom: 20px;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .mobile-header {
@@ -309,6 +392,8 @@ const guardarCambios = () => {
 
 .mobile-content {
   padding: 16px;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .empresa-card {

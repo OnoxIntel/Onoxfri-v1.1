@@ -1,9 +1,14 @@
 <?php
 require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../../models/Role.php';
+require_once __DIR__ . '/../../models/Empresa.php';
 
 function issue_token(): string {
     return rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
 }
+
+// Registro deshabilitado
+json_response(['success' => false, 'message' => 'Registro deshabilitado'], 405);
 
 try {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -35,10 +40,9 @@ try {
         $pdo->rollBack();
         json_response(['success' => false, 'message' => 'El email ya está registrado'], 409);
     }
-    // rol válido
-    $stmt = $pdo->prepare('SELECT name FROM roles WHERE id = ?');
-    $stmt->execute([$roleId]);
-    $roleRow = $stmt->fetch();
+    // rol válido usando modelo Role
+    $roleModel = new Role($pdo);
+    $roleRow = $roleModel->find($roleId);
     if (!$roleRow) {
         $pdo->rollBack();
         json_response(['success' => false, 'message' => 'Rol inválido'], 400);
@@ -49,15 +53,13 @@ try {
     $colStmtFecha = $pdo->prepare('SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?');
     $colStmtFecha->execute(['empresas', 'fecha_creacion']);
     $hasFechaCreacion = (bool)$colStmtFecha->fetchColumn();
-    
-    if ($hasFechaCreacion) {
-        $stmt = $pdo->prepare('INSERT INTO empresas (nombre_empresa, descripcion, fecha_creacion) VALUES (?, NULL, NOW())');
-        $stmt->execute([$nombre_empresa]);
-    } else {
-        $stmt = $pdo->prepare('INSERT INTO empresas (nombre_empresa, descripcion) VALUES (?, NULL)');
-        $stmt->execute([$nombre_empresa]);
-    }
-    $empresa_id = (int)$pdo->lastInsertId();
+
+    $empresaModel = new Empresa($pdo);
+    $empresa_id = $empresaModel->create([
+        'nombre_empresa' => $nombre_empresa,
+        'descripcion' => null,
+        'usar_fecha_creacion' => $hasFechaCreacion,
+    ]);
 
     // 3) Crear registro en empresa_roles (requerido por foreign key constraint)
     // Verificar si la tabla empresa_roles existe

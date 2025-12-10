@@ -5,20 +5,26 @@
     <main class="page">
       <div class="page-header">
         <h1><i class="bi bi-file-earmark-bar-graph"></i> Reportes y Análisis</h1>
-        <button class="btn-export" @click="exportReport">
-          <i class="bi bi-download"></i> Exportar PDF
-        </button>
+        <div class="header-actions">
+          <button class="btn-export" @click="printReport">
+            <i class="bi bi-filetype-pdf"></i> Exportar PDF
+          </button>
+        </div>
       </div>
 
       <!-- Filtros -->
-      <section class="filters-section">
+      <section class="filters-section" v-if="!noData">
         <div class="filters-card">
           <div class="filter-group">
             <label>Tipo de Reporte</label>
             <select v-model="selectedReport">
-              <option value="ventas">Ventas</option>
+              <option value="general">General</option>
               <option value="inventario">Inventario</option>
-              <option value="productos">Productos</option>
+              <option value="servicios">Servicios</option>
+              <option value="pagos">Pagos / Caja</option>
+              <option value="suscripciones">Suscripciones</option>
+              <option value="pedidos">Pedidos</option>
+              <option value="clientes">Clientes</option>
               <option value="categorias">Categorías</option>
             </select>
           </div>
@@ -36,7 +42,54 @@
         </div>
       </section>
 
-      <section class="kpis">
+      <!-- Tabla resumen sólo para PDF/impresión -->
+      <section class="print-summary" v-if="!noData">
+      <h2 class="print-summary-title">Resumen del reporte</h2>
+      <table class="print-summary-table">
+        <tbody>
+          <tr>
+            <th>Tipo de reporte</th>
+            <td>{{ moduleChartTitle }}</td>
+          </tr>
+          <tr>
+            <th>Rango de fechas</th>
+            <td>
+              <span v-if="fechaInicio && fechaFin">{{ fechaInicio }} · {{ fechaFin }}</span>
+              <span v-else>Sin rango definido</span>
+            </td>
+          </tr>
+          <tr>
+            <th>Ventas / Valor inventario</th>
+            <td>${{ stats.ventasTotales }}</td>
+          </tr>
+          <tr>
+            <th>Servicios registrados</th>
+            <td>{{ stats.totalProductos }}</td>
+          </tr>
+          <tr>
+            <th>Pagos (cantidad / total)</th>
+            <td>{{ stats.pagosCantidad }} pagos · ${{ stats.pagosTotal }}</td>
+          </tr>
+          <tr>
+            <th>Suscripciones (totales)</th>
+            <td>
+              Total: {{ stats.suscripcionesTotal }}
+              (Vigentes: {{ stats.suscripcionesVigentes }}, Vencidas: {{ stats.suscripcionesVencidas }}, Programadas: {{ stats.suscripcionesProgramadas }})
+            </td>
+          </tr>
+          <tr>
+            <th>Pedidos (cantidad / importe)</th>
+            <td>{{ stats.pedidosTotal }} pedidos · ${{ stats.pedidosImporteTotal }}</td>
+          </tr>
+          <tr>
+            <th>Clientes / Categorías</th>
+            <td>{{ stats.clientesTotal }} clientes · {{ stats.categoriasTotal }} categorías</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+      <section class="kpis" v-if="!noData && (Number(stats.ventasTotales) > 0 || stats.totalProductos > 0)">
         <div class="kpi">
           <div class="kpi-icon"><i class="bi bi-currency-dollar"></i></div>
           <div class="kpi-info">
@@ -45,42 +98,42 @@
           </div>
         </div>
         <div class="kpi">
-          <div class="kpi-icon"><i class="bi bi-cart-check"></i></div>
-          <div class="kpi-info">
-            <div class="kpi-label">Pedidos</div>
-            <div class="kpi-value" style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">{{ stats.totalPedidos }}</div>
-          </div>
-        </div>
-        <div class="kpi">
           <div class="kpi-icon"><i class="bi bi-box-seam"></i></div>
           <div class="kpi-info">
-            <div class="kpi-label">Productos</div>
+            <div class="kpi-label">Servicios</div>
             <div class="kpi-value" style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">{{ stats.totalProductos }}</div>
           </div>
         </div>
-        <div class="kpi">
-          <div class="kpi-icon"><i class="bi bi-graph-up-arrow"></i></div>
+        <div class="kpi" v-if="selectedReport === 'general' || selectedReport === 'pagos'">
+          <div class="kpi-icon"><i class="bi bi-wallet2"></i></div>
           <div class="kpi-info">
-            <div class="kpi-label">Crecimiento</div>
-            <div class="kpi-value" style="font-size: 1.6rem; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">+{{ stats.crecimiento }}%</div>
+            <div class="kpi-label">Pagos (total)</div>
+            <div class="kpi-value" style="font-size: 1.4rem; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${{ stats.pagosTotal }}</div>
+          </div>
+        </div>
+        <div class="kpi" v-if="selectedReport === 'general' || selectedReport === 'pedidos'">
+          <div class="kpi-icon"><i class="bi bi-card-checklist"></i></div>
+          <div class="kpi-info">
+            <div class="kpi-label">Pedidos</div>
+            <div class="kpi-value" style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">{{ stats.pedidosTotal }}</div>
           </div>
         </div>
       </section>
 
-      <!-- Gráficos -->
-      <section class="charts-section">
-        <div class="card chart-card">
+      <!-- Gráficos (antes de Pagos/Caja) -->
+      <section class="charts-section" v-if="!noData">
+        <div class="card chart-card" v-if="selectedReport === 'general' || selectedReport === 'inventario' || selectedReport === 'servicios'">
           <div class="card-header">
-            <h3><i class="bi bi-bar-chart"></i> Ventas Mensuales</h3>
+            <h3><i class="bi bi-bar-chart"></i> Inventario por Servicio</h3>
           </div>
           <div class="card-body">
             <canvas ref="ventasChart"></canvas>
           </div>
         </div>
 
-        <div class="card chart-card">
+        <div class="card chart-card" v-if="selectedReport === 'general' || selectedReport === 'inventario' || selectedReport === 'servicios' || selectedReport === 'pagos' || selectedReport === 'suscripciones' || selectedReport === 'pedidos' || selectedReport === 'clientes' || selectedReport === 'categorias'">
           <div class="card-header">
-            <h3><i class="bi bi-pie-chart"></i> Distribución por Categoría</h3>
+            <h3><i class="bi bi-graph-up"></i> {{ moduleChartTitle }}</h3>
           </div>
           <div class="card-body">
             <canvas ref="categoriasChart"></canvas>
@@ -88,73 +141,317 @@
         </div>
       </section>
 
-      <section class="grid">
-        <div class="card">
+      <!-- Resumen de módulos transaccionales -->
+      <section class="grid" v-if="!noData">
+        <div class="card" v-if="selectedReport === 'general' || selectedReport === 'pagos'">
           <div class="card-header">
-            <h3><i class="bi bi-trophy"></i> Productos Más Vendidos</h3>
+            <h3><i class="bi bi-wallet2"></i> Pagos / Caja</h3>
           </div>
           <div class="card-body list">
-            <div v-if="topProductos.length === 0" class="empty">No hay datos</div>
-            <div v-for="(p, index) in topProductos" :key="p.id" class="list-item">
-              <span class="rank">#{{ index + 1 }}</span>
-              <span class="name">{{ p.nombre }}</span>
-              <span class="qty">{{ p.ventas }} ventas</span>
+            <div class="list-item">
+              <span class="name">Cantidad de pagos</span>
+              <span class="qty">{{ stats.pagosCantidad }}</span>
+            </div>
+            <div class="list-item">
+              <span class="name">Monto total cobrado</span>
+              <span class="qty">${{ stats.pagosTotal }}</span>
             </div>
           </div>
         </div>
 
-        <div class="card">
+        <div class="card" v-if="selectedReport === 'general' || selectedReport === 'suscripciones'">
           <div class="card-header">
-            <h3><i class="bi bi-tags"></i> Categorías Populares</h3>
+            <h3><i class="bi bi-repeat"></i> Suscripciones</h3>
           </div>
           <div class="card-body list">
-            <div v-if="topCategorias.length === 0" class="empty">No hay datos</div>
-            <div v-for="c in topCategorias" :key="c.id" class="list-item">
-              <i class="bi bi-tag"></i>
-              <span class="name">{{ c.nombre }}</span>
-              <span class="qty">${{ c.ingresos }}</span>
+            <div class="list-item">
+              <span class="name">Total suscripciones</span>
+              <span class="qty">{{ stats.suscripcionesTotal }}</span>
+            </div>
+            <div class="list-item">
+              <span class="name">Vigentes</span>
+              <span class="qty">{{ stats.suscripcionesVigentes }}</span>
+            </div>
+            <div class="list-item">
+              <span class="name">Vencidas</span>
+              <span class="qty">{{ stats.suscripcionesVencidas }}</span>
+            </div>
+            <div class="list-item">
+              <span class="name">Programadas</span>
+              <span class="qty">{{ stats.suscripcionesProgramadas }}</span>
             </div>
           </div>
         </div>
 
-        <div class="card">
+        <div class="card" v-if="selectedReport === 'general' || selectedReport === 'pedidos'">
           <div class="card-header">
-            <h3><i class="bi bi-calendar-week"></i> Ventas por Día</h3>
+            <h3><i class="bi bi-card-checklist"></i> Pedidos</h3>
           </div>
           <div class="card-body list">
-            <div v-if="ventasDiarias.length === 0" class="empty">No hay datos</div>
-            <div v-for="v in ventasDiarias" :key="v.fecha" class="list-item">
-              <i class="bi bi-calendar3"></i>
-              <span class="name">{{ v.fecha }}</span>
-              <span class="qty">${{ v.total }}</span>
+            <div class="list-item">
+              <span class="name">Total pedidos</span>
+              <span class="qty">{{ stats.pedidosTotal }}</span>
+            </div>
+            <div class="list-item">
+              <span class="name">Importe total (aprox.)</span>
+              <span class="qty">${{ stats.pedidosImporteTotal }}</span>
             </div>
           </div>
         </div>
 
-        <div class="card">
+        <div class="card" v-if="selectedReport === 'general' || selectedReport === 'clientes' || selectedReport === 'categorias'">
           <div class="card-header">
-            <h3><i class="bi bi-exclamation-triangle"></i> Alertas de Stock</h3>
+            <h3><i class="bi bi-people"></i> Clientes y Categorías</h3>
           </div>
           <div class="card-body list">
-            <div v-if="alertasStock.length === 0" class="empty">Sin alertas</div>
-            <div v-for="a in alertasStock" :key="a.id" class="list-item">
-              <i class="bi bi-exclamation-circle" style="color: #ff8074;"></i>
-              <span class="name">{{ a.producto }}</span>
-              <span class="qty warn">{{ a.stock }} unidades</span>
+            <div class="list-item">
+              <span class="name">Total clientes</span>
+              <span class="qty">{{ stats.clientesTotal }}</span>
+            </div>
+            <div class="list-item">
+              <span class="name">Total categorías</span>
+              <span class="qty">{{ stats.categoriasTotal }}</span>
             </div>
           </div>
         </div>
       </section>
+
+      <!-- Tabla detallada de Inventario / Servicios -->
+      <section
+        v-if="!noData && (selectedReport === 'general' || selectedReport === 'inventario' || selectedReport === 'servicios') && topProductos.length > 0"
+        class="table-section extra-table"
+      >
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="bi bi-box-seam"></i> Detalle de Inventario / Servicios</h3>
+          </div>
+          <div class="card-body">
+            <div class="table-container">
+              <table class="providers-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Servicio</th>
+                    <th>Stock</th>
+                    <th>Precio</th>
+                    <th>Valor estimado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(p, index) in topProductos" :key="p.id || index">
+                    <td>{{ index + 1 }}</td>
+                    <td>{{ p.nombre }}</td>
+                    <td>{{ p.stock ?? '—' }}</td>
+                    <td>${{ Number(p.precio || 0).toFixed(2) }}</td>
+                    <td>${{ Number(p.ventas || 0).toFixed(2) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tabla detallada de Pagos / Caja -->
+      <section
+        v-if="!noData && (selectedReport === 'general' || selectedReport === 'pagos') && pagosRows.length > 0"
+        class="table-section extra-table"
+      >
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="bi bi-wallet2"></i> Detalle de Pagos / Caja</h3>
+          </div>
+          <div class="card-body">
+            <div class="table-container">
+              <table class="providers-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Fecha</th>
+                    <th>Cliente</th>
+                    <th>Método</th>
+                    <th>Estado</th>
+                    <th>Monto</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(p, index) in pagosRows" :key="p.id || index">
+                    <td>{{ index + 1 }}</td>
+                    <td>{{ p.fecha_pago || '—' }}</td>
+                    <td>{{ p.cliente_nombre || p.cliente || '-' }}</td>
+                    <td>{{ p.metodo_pago || '—' }}</td>
+                    <td>{{ p.estado || '—' }}</td>
+                    <td>${{ Number(p.monto || 0).toFixed(2) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tabla detallada de Pedidos -->
+      <section
+        v-if="!noData && (selectedReport === 'general' || selectedReport === 'pedidos') && pedidosRows.length > 0"
+        class="table-section extra-table"
+      >
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="bi bi-card-checklist"></i> Detalle de Pedidos</h3>
+          </div>
+          <div class="card-body">
+            <div class="table-container">
+              <table class="providers-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Cliente</th>
+                    <th>Proveedor</th>
+                    <th>Servicio</th>
+                    <th>Fecha Pedido</th>
+                    <th>Precio</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(p, index) in pedidosRows" :key="p.id || index">
+                    <td>{{ index + 1 }}</td>
+                    <td>{{ p.cliente_nombre || '-' }}</td>
+                    <td>{{ p.proveedor_nombre || '-' }}</td>
+                    <td>{{ p.service_name || p.servicio || '-' }}</td>
+                    <td>{{ p.fecha_pedido || '—' }}</td>
+                    <td>${{ Number(p.precio_unitario || 0).toFixed(2) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tabla detallada de Clientes -->
+      <section
+        v-if="!noData && (selectedReport === 'general' || selectedReport === 'clientes') && clientesRows.length > 0"
+        class="table-section extra-table"
+      >
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="bi bi-people"></i> Detalle de Clientes</h3>
+          </div>
+          <div class="card-body">
+            <div class="table-container">
+              <table class="providers-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Nombre</th>
+                    <th>Apellido</th>
+                    <th>Cédula</th>
+                    <th>Teléfono</th>
+                    <th>Email</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(c, index) in clientesRows" :key="c.id || index">
+                    <td>{{ index + 1 }}</td>
+                    <td>{{ c.nombre || c.name || '-' }}</td>
+                    <td>{{ c.apellido || c.lastname || '-' }}</td>
+                    <td>{{ c.cedula || '—' }}</td>
+                    <td>{{ c.telefono || c.phone || '—' }}</td>
+                    <td>{{ c.email || '—' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tabla detallada de Categorías -->
+      <section
+        v-if="!noData && (selectedReport === 'general' || selectedReport === 'categorias') && categoriasRows.length > 0"
+        class="table-section extra-table"
+      >
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="bi bi-tags"></i> Detalle de Categorías</h3>
+          </div>
+          <div class="card-body">
+            <div class="table-container">
+              <table class="providers-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Nombre</th>
+                    <th>Descripción</th>
+                    <th>Activa</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(cat, index) in categoriasRows" :key="cat.id || index">
+                    <td>{{ index + 1 }}</td>
+                    <td>{{ cat.name || '-' }}</td>
+                    <td>{{ cat.description || '-' }}</td>
+                    <td>{{ (cat.is_active === 0 || cat.is_active === false) ? 'No' : 'Sí' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- Tabla detallada de Suscripciones -->
+      <section
+        v-if="!noData && (selectedReport === 'general' || selectedReport === 'suscripciones') && susRows.length > 0"
+        class="table-section extra-table"
+      >
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="bi bi-list-check"></i> Detalle de Suscripciones</h3>
+          </div>
+          <div class="card-body">
+            <div class="table-container">
+              <table class="providers-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Cliente</th>
+                    <th>Servicio</th>
+                    <th>Plan</th>
+                    <th>Estado</th>
+                    <th>Inicio</th>
+                    <th>Fin</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(s, index) in susRows" :key="s.id">
+                    <td>{{ index + 1 }}</td>
+                    <td>{{ s.cliente_nombre || s.cliente || '-' }}</td>
+                    <td>{{ s.servicio_nombre || s.servicio || '-' }}</td>
+                    <td>{{ s.tipo_plan || '—' }}</td>
+                    <td>{{ calcularEstadoSuscripcionPorFechas(s) }}</td>
+                    <td>{{ s.fecha_inicio || '—' }}</td>
+                    <td>{{ s.fecha_fin || '—' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div v-if="noData" class="empty-body">
+        <i class="bi bi-file-earmark-bar-graph"></i>
+        <div class="empty-title">Sé el primero en empezar</div>
+        <div class="empty-sub">Aún no hay reportes</div>
+      </div>
     </main>
   </div>
 </template>
 
 <script setup>
-import { reactive, ref, onMounted, onBeforeUnmount, computed, defineAsyncComponent, nextTick } from 'vue'
+import { reactive, ref, onMounted, onBeforeUnmount, computed, defineAsyncComponent, nextTick, watch } from 'vue'
 import Sidebar from '@/components/Sidebar.vue'
 import { Chart, registerables } from 'chart.js'
-import jsPDF from 'jspdf'
-import 'jspdf-autotable'
+import apiClient from '@/apiClient'
 
 Chart.register(...registerables)
 
@@ -162,9 +459,23 @@ const MobileReportes = defineAsyncComponent(() => import('./mobile/Reportes.vue'
 
 const isMobile = ref(window.innerWidth <= 992)
 const currentComponent = computed(() => isMobile.value ? MobileReportes : null)
-const handleResize = () => { isMobile.value = window.innerWidth <= 992 }
+const handleResize = () => {
+  isMobile.value = window.innerWidth <= 992
+  // Si estamos en escritorio y los charts existen, forzar redibujado tras cambios de layout
+  if (!isMobile.value && (ventasChartInstance || categoriasChartInstance)) {
+    nextTick(() => { createCharts() })
+  }
+}
 
-const selectedReport = ref('ventas')
+// Estado vacío global: sin datos para ninguna lista
+const noData = computed(() =>
+  topProductos.value.length === 0 &&
+  topCategorias.value.length === 0 &&
+  ventasDiarias.value.length === 0 &&
+  alertasStock.value.length === 0
+)
+
+const selectedReport = ref('general')
 const fechaInicio = ref('')
 const fechaFin = ref('')
 
@@ -174,22 +485,69 @@ const maxDate = computed(() => {
   return today.toISOString().split('T')[0]
 })
 
+// Resumen de métricas globales (inventario + módulos transaccionales)
 const stats = reactive({ 
-  ventasTotales: '0', 
-  totalPedidos: 0, 
-  totalProductos: 0, 
-  crecimiento: 0 
+  ventasTotales: '0',          // valor total inventario (aprox)
+  totalProductos: 0,           // cantidad de servicios/productos
+  pagosCantidad: 0,
+  pagosTotal: '0.00',
+  suscripcionesTotal: 0,
+  suscripcionesVigentes: 0,
+  suscripcionesVencidas: 0,
+  suscripcionesProgramadas: 0,
+  pedidosTotal: 0,
+  pedidosImporteTotal: '0.00',
+  clientesTotal: 0,
+  categoriasTotal: 0,
 })
 
+// Datos de inventario/servicios desde /reportes
 const topProductos = ref([])
-const topCategorias = ref([])
-const ventasDiarias = ref([])
+const topCategorias = ref([])      // reservado por si se usa en el futuro
+const ventasDiarias = ref([])      // reservado por si se usa en el futuro
 const alertasStock = ref([])
+const report = reactive({ low: [], out: [], top: [] })
+
+// Datos detallados de otros módulos (para el PDF)
+const pagosRows = ref([])
+const susRows = ref([])
+const pedidosRows = ref([])
+const clientesRows = ref([])
+const categoriasRows = ref([])
 
 const ventasChart = ref(null)
 const categoriasChart = ref(null)
 let ventasChartInstance = null
 let categoriasChartInstance = null
+
+// Redibujar gráficos cuando cambian los datos base
+watch([topProductos, alertasStock], ([prod, alerts]) => {
+  if ((prod && prod.length) || (alerts && alerts.length)) {
+    nextTick(() => { createCharts() })
+  }
+})
+
+const printReport = () => {
+  window.print()
+}
+
+// Redibujar cuando cambia el tipo de reporte (para cambiar el gráfico de módulos)
+watch(selectedReport, () => {
+  nextTick(() => { createCharts() })
+})
+
+const moduleChartTitle = computed(() => {
+  switch (selectedReport.value) {
+    case 'pagos': return 'Pagos por Método de Pago'
+    case 'suscripciones': return 'Suscripciones por Estado'
+    case 'pedidos': return 'Pedidos por Proveedor'
+    case 'clientes': return 'Clientes Activos vs Inactivos'
+    case 'categorias': return 'Categorías Activas vs Inactivas'
+    case 'servicios': return 'Servicios por Valor Estimado'
+    case 'inventario': return 'Resumen de Inventario'
+    default: return 'Resumen por Módulo'
+  }
+})
 
 const load = () => {
   // Configurar fechas por defecto (último mes)
@@ -204,44 +562,157 @@ const load = () => {
   generateReport()
 }
 
-const generateReport = () => {
-  // Simular datos de reporte
-  stats.ventasTotales = '45,890.50'
-  stats.totalPedidos = 127
-  stats.totalProductos = 45
-  stats.crecimiento = 23
-  
-  topProductos.value = [
-    { id: 1, nombre: 'Laptop HP Pavilion', ventas: 45 },
-    { id: 2, nombre: 'Mouse Logitech', ventas: 38 },
-    { id: 3, nombre: 'Teclado Mecánico', ventas: 32 },
-    { id: 4, nombre: 'Monitor Samsung', ventas: 28 },
-    { id: 5, nombre: 'Auriculares Sony', ventas: 25 },
-  ]
-  
-  topCategorias.value = [
-    { id: 1, nombre: 'Electrónica', ingresos: '28,450' },
-    { id: 2, nombre: 'Ropa', ingresos: '12,340' },
-    { id: 3, nombre: 'Deportes', ingresos: '5,100' },
-  ]
-  
-  ventasDiarias.value = [
-    { fecha: '2024-01-20', total: '2,450' },
-    { fecha: '2024-01-19', total: '1,890' },
-    { fecha: '2024-01-18', total: '3,120' },
-    { fecha: '2024-01-17', total: '2,780' },
-    { fecha: '2024-01-16', total: '1,650' },
-  ]
-  
-  alertasStock.value = [
-    { id: 1, producto: 'Mouse Logitech', stock: 3 },
-    { id: 2, producto: 'Teclado Mecánico', stock: 0 },
-    { id: 3, producto: 'Zapatillas Running', stock: 2 },
-  ]
-  
-  nextTick(() => {
-    createCharts()
-  })
+const calcularEstadoSuscripcionPorFechas = (item) => {
+  const hoy = new Date()
+  const inicio = item.fecha_inicio ? new Date(item.fecha_inicio) : null
+  const fin = item.fecha_fin ? new Date(item.fecha_fin) : null
+
+  if (inicio && hoy < inicio) {
+    return 'programada'
+  }
+
+  if (fin && hoy > fin) {
+    return 'vencida'
+  }
+
+  if (inicio && (!fin || (hoy >= inicio && hoy <= fin))) {
+    return 'vigente'
+  }
+
+  return item.estado || 'sin_definir'
+}
+
+const generateReport = async () => {
+  // 1) Datos de inventario / servicios desde /reportes
+  try {
+    const { data } = await apiClient.get('/reportes', { params: { limit: 50 } })
+    if (data && data.success) {
+      const payload = data.data || {}
+
+      report.low = payload.low_stock || []
+      report.out = payload.out_of_stock || []
+      report.top = payload.top_value || []
+
+      // KPIs de inventario
+      stats.totalProductos = (report.top || []).length
+      const totalValor = (report.top || []).reduce((acc, r) => acc + Number(r.valor ?? (r.stock * r.precio) ?? 0), 0)
+      stats.ventasTotales = totalValor.toFixed(2)
+
+      alertasStock.value = [...report.low, ...report.out].map(r => ({
+        producto: r.nombre || r.name,
+        stock: r.stock,
+        id: r.id,
+      }))
+
+      topProductos.value = report.top.map(r => ({
+        id: r.id,
+        nombre: r.nombre || r.name,
+        ventas: Math.round((r.valor ?? (r.stock * r.precio)) || 0),
+        stock: r.stock,
+        precio: r.precio,
+      }))
+    } else {
+      report.low = []; report.out = []; report.top = []
+      alertasStock.value = []
+      topProductos.value = []
+    }
+  } catch {
+    report.low = []; report.out = []; report.top = []
+    alertasStock.value = []
+    topProductos.value = []
+  }
+
+  // 2) Datos de otros módulos en paralelo (pagos, suscripciones, pedidos, clientes, categorías)
+  try {
+    const [pagosRes, susRes, pedRes, cliRes, catRes] = await Promise.allSettled([
+      apiClient.get('/pagos'),
+      apiClient.get('/suscripciones'),
+      apiClient.get('/pedidos'),
+      apiClient.get('/clientes'),
+      apiClient.get('/categories'),
+    ])
+
+    // Pagos
+    if (pagosRes.status === 'fulfilled' && pagosRes.value?.data?.success) {
+      const rows = pagosRes.value.data.data || []
+      pagosRows.value = rows
+      stats.pagosCantidad = rows.length
+      const totalPagos = rows.reduce((acc, p) => acc + Number(p.monto || 0), 0)
+      stats.pagosTotal = totalPagos.toFixed(2)
+    } else {
+      pagosRows.value = []
+      stats.pagosCantidad = 0
+      stats.pagosTotal = '0.00'
+    }
+
+    // Suscripciones
+    if (susRes.status === 'fulfilled' && susRes.value?.data?.success) {
+      const rows = susRes.value.data.data || []
+      susRows.value = rows
+      stats.suscripcionesTotal = rows.length
+
+      let vigentes = 0
+      let vencidas = 0
+      let programadas = 0
+      rows.forEach(s => {
+        const estadoCalc = calcularEstadoSuscripcionPorFechas(s)
+        if (estadoCalc === 'vigente') vigentes++
+        else if (estadoCalc === 'vencida') vencidas++
+        else if (estadoCalc === 'programada') programadas++
+      })
+      stats.suscripcionesVigentes = vigentes
+      stats.suscripcionesVencidas = vencidas
+      stats.suscripcionesProgramadas = programadas
+    } else {
+      susRows.value = []
+      stats.suscripcionesTotal = 0
+      stats.suscripcionesVigentes = 0
+      stats.suscripcionesVencidas = 0
+      stats.suscripcionesProgramadas = 0
+    }
+
+    // Pedidos
+    if (pedRes.status === 'fulfilled' && pedRes.value?.data?.success) {
+      const rows = pedRes.value.data.data || []
+      pedidosRows.value = rows
+      stats.pedidosTotal = rows.length
+      const totalImporte = rows.reduce((acc, p) => acc + (Number(p.precio_unitario || 0) * Number(p.cantidad || 0)), 0)
+      stats.pedidosImporteTotal = totalImporte.toFixed(2)
+    } else {
+      pedidosRows.value = []
+      stats.pedidosTotal = 0
+      stats.pedidosImporteTotal = '0.00'
+    }
+
+    // Clientes
+    if (cliRes.status === 'fulfilled' && cliRes.value?.data?.success) {
+      const rows = cliRes.value.data.data || []
+      clientesRows.value = rows
+      stats.clientesTotal = rows.length
+    } else {
+      clientesRows.value = []
+      stats.clientesTotal = 0
+    }
+
+    // Categorías
+    if (catRes.status === 'fulfilled' && catRes.value?.data?.success) {
+      const rows = catRes.value.data.data || []
+      categoriasRows.value = rows
+      stats.categoriasTotal = rows.length
+    } else {
+      categoriasRows.value = []
+      stats.categoriasTotal = 0
+    }
+  } catch {
+    pagosRows.value = []
+    susRows.value = []
+    pedidosRows.value = []
+    clientesRows.value = []
+    categoriasRows.value = []
+  }
+
+  // Gráficos: construir desde report
+  nextTick(() => { createCharts() })
 }
 
 const createCharts = () => {
@@ -249,16 +720,18 @@ const createCharts = () => {
   if (ventasChartInstance) ventasChartInstance.destroy()
   if (categoriasChartInstance) categoriasChartInstance.destroy()
   
-  // Gráfico de Ventas Mensuales (Barras)
+  // Gráfico de Barras: Inventario por servicio (valor)
   if (ventasChart.value) {
     const ctx = ventasChart.value.getContext('2d')
+    const labels = report.top.map(t => t.nombre || t.name)
+    const dataVals = report.top.map(t => Number(t.valor ?? (t.stock * t.precio) ?? 0))
     ventasChartInstance = new Chart(ctx, {
       type: 'bar',
       data: {
-        labels: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun'],
+        labels,
         datasets: [{
-          label: 'Ventas ($)',
-          data: [12500, 19800, 15600, 22400, 18900, 25300],
+          label: 'Valor ($)',
+          data: dataVals,
           backgroundColor: 'rgba(138, 43, 226, 0.6)',
           borderColor: 'rgba(189, 147, 255, 1)',
           borderWidth: 2,
@@ -268,153 +741,127 @@ const createCharts = () => {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: {
-          legend: {
-            labels: { color: '#ffffff', font: { size: 12 } }
-          }
-        },
+        plugins: { legend: { labels: { color: '#ffffff', font: { size: 12 } } } },
         scales: {
-          y: {
-            beginAtZero: true,
-            ticks: { color: '#a89bb9' },
-            grid: { color: 'rgba(189, 147, 255, 0.1)' }
-          },
-          x: {
-            ticks: { color: '#a89bb9' },
-            grid: { color: 'rgba(189, 147, 255, 0.1)' }
-          }
+          y: { beginAtZero: true, ticks: { color: '#a89bb9' }, grid: { color: 'rgba(189,147,255,0.1)' } },
+          x: { ticks: { color: '#a89bb9' }, grid: { color: 'rgba(189,147,255,0.1)' } }
         }
       }
     })
   }
   
-  // Gráfico de Categorías (Dona)
+  // Gráfico de Torta: depende del tipo de reporte seleccionado
   if (categoriasChart.value) {
     const ctx = categoriasChart.value.getContext('2d')
+    let labels = []
+    let dataVals = []
+
+    switch (selectedReport.value) {
+      case 'servicios': {
+        // Distribución de servicios por valor estimado (usa topProductos)
+        labels = topProductos.value.map(p => p.nombre)
+        dataVals = topProductos.value.map(p => Number(p.ventas || 0))
+        break
+      }
+      case 'pagos': {
+        // Distribución de pagos por método de pago
+        const counts = {}
+        pagosRows.value.forEach(p => {
+          const metodo = p.metodo_pago || 'Sin método'
+          counts[metodo] = (counts[metodo] || 0) + 1
+        })
+        labels = Object.keys(counts)
+        dataVals = Object.values(counts)
+        break
+      }
+      case 'suscripciones': {
+        // Suscripciones por estado (vigente, vencida, programada)
+        let vig = 0; let ven = 0; let prog = 0
+        susRows.value.forEach(s => {
+          const estado = calcularEstadoSuscripcionPorFechas(s)
+          if (estado === 'vigente') vig++
+          else if (estado === 'vencida') ven++
+          else if (estado === 'programada') prog++
+        })
+        labels = ['Vigentes', 'Vencidas', 'Programadas']
+        dataVals = [vig, ven, prog]
+        break
+      }
+      case 'pedidos': {
+        // Pedidos por proveedor
+        const counts = {}
+        pedidosRows.value.forEach(p => {
+          const proveedor = p.proveedor_nombre || 'Sin proveedor'
+          counts[proveedor] = (counts[proveedor] || 0) + 1
+        })
+        labels = Object.keys(counts)
+        dataVals = Object.values(counts)
+        break
+      }
+      case 'clientes': {
+        // Clientes activos vs inactivos (si no hay campo, todos activos)
+        let activos = 0; let inactivos = 0
+        clientesRows.value.forEach(c => {
+          const activo = (c.is_active === 0 || c.is_active === false) ? 0 : 1
+          if (activo) activos++
+          else inactivos++
+        })
+        labels = ['Activos', 'Inactivos']
+        dataVals = [activos, inactivos]
+        break
+      }
+      case 'categorias': {
+        // Categorías activas vs inactivas
+        let activas = 0; let inactivas = 0
+        categoriasRows.value.forEach(cat => {
+          const activa = (cat.is_active === 0 || cat.is_active === false) ? 0 : 1
+          if (activa) activas++
+          else inactivas++
+        })
+        labels = ['Activas', 'Inactivas']
+        dataVals = [activas, inactivas]
+        break
+      }
+      case 'inventario':
+      case 'general':
+      default: {
+        // Resumen general por módulo con stats
+        labels = ['Pagos', 'Suscripciones', 'Pedidos', 'Clientes', 'Categorías']
+        dataVals = [
+          Number(stats.pagosCantidad || 0),
+          Number(stats.suscripcionesTotal || 0),
+          Number(stats.pedidosTotal || 0),
+          Number(stats.clientesTotal || 0),
+          Number(stats.categoriasTotal || 0),
+        ]
+        break
+      }
+    }
     categoriasChartInstance = new Chart(ctx, {
       type: 'doughnut',
       data: {
-        labels: topCategorias.value.map(c => c.nombre),
+        labels,
         datasets: [{
-          data: topCategorias.value.map(c => parseFloat(c.ingresos.replace(',', ''))),
+          data: dataVals,
+          label: 'Registros',
           backgroundColor: [
-            'rgba(138, 43, 226, 0.8)',
-            'rgba(189, 147, 255, 0.8)',
-            'rgba(139, 92, 246, 0.8)'
+            'rgba(0, 255, 163, 0.75)',
+            'rgba(138, 43, 226, 0.75)',
+            'rgba(255, 193, 7, 0.85)',
+            'rgba(255, 99, 132, 0.85)',
+            'rgba(54, 162, 235, 0.85)',
           ],
           borderColor: '#1a0033',
-          borderWidth: 2
+          borderWidth: 2,
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: {
-          legend: {
-            position: 'bottom',
-            labels: { color: '#ffffff', font: { size: 12 }, padding: 15 }
-          }
-        }
-      }
+        plugins: { legend: { position: 'bottom', labels: { color: '#ffffff', font: { size: 12 }, padding: 12 } } },
+      },
     })
   }
-}
-
-const exportReport = () => {
-  const doc = new jsPDF()
-  
-  // Título
-  doc.setFontSize(18)
-  doc.setTextColor(75, 0, 130)
-  doc.text('Reporte de Análisis', 14, 20)
-  
-  // Información del reporte
-  doc.setFontSize(10)
-  doc.setTextColor(100, 100, 100)
-  doc.text(`Tipo: ${selectedReport.value.toUpperCase()}`, 14, 28)
-  doc.text(`Período: ${fechaInicio.value} - ${fechaFin.value}`, 14, 34)
-  doc.text(`Generado: ${new Date().toLocaleDateString()}`, 14, 40)
-  
-  let yPos = 50
-  
-  // Tabla 1: Productos Más Vendidos
-  doc.setFontSize(14)
-  doc.setTextColor(75, 0, 130)
-  doc.text('Productos Más Vendidos', 14, yPos)
-  
-  doc.autoTable({
-    startY: yPos + 5,
-    head: [['#', 'Producto', 'Ventas']],
-    body: topProductos.value.map((p, i) => [i + 1, p.nombre, p.ventas]),
-    theme: 'grid',
-    headStyles: { fillColor: [75, 0, 130], textColor: 255 },
-    styles: { fontSize: 9 },
-    margin: { left: 14, right: 14 }
-  })
-  
-  yPos = doc.lastAutoTable.finalY + 15
-  
-  // Tabla 2: Categorías Populares
-  doc.setFontSize(14)
-  doc.setTextColor(75, 0, 130)
-  doc.text('Categorías Populares', 14, yPos)
-  
-  doc.autoTable({
-    startY: yPos + 5,
-    head: [['Categoría', 'Ingresos ($)']],
-    body: topCategorias.value.map(c => [c.nombre, c.ingresos]),
-    theme: 'grid',
-    headStyles: { fillColor: [75, 0, 130], textColor: 255 },
-    styles: { fontSize: 9 },
-    margin: { left: 14, right: 14 }
-  })
-  
-  yPos = doc.lastAutoTable.finalY + 15
-  
-  // Tabla 3: Ventas por Día
-  if (yPos > 240) {
-    doc.addPage()
-    yPos = 20
-  }
-  
-  doc.setFontSize(14)
-  doc.setTextColor(75, 0, 130)
-  doc.text('Ventas por Día', 14, yPos)
-  
-  doc.autoTable({
-    startY: yPos + 5,
-    head: [['Fecha', 'Total ($)']],
-    body: ventasDiarias.value.map(v => [v.fecha, v.total]),
-    theme: 'grid',
-    headStyles: { fillColor: [75, 0, 130], textColor: 255 },
-    styles: { fontSize: 9 },
-    margin: { left: 14, right: 14 }
-  })
-  
-  yPos = doc.lastAutoTable.finalY + 15
-  
-  // Tabla 4: Alertas de Stock
-  if (yPos > 240) {
-    doc.addPage()
-    yPos = 20
-  }
-  
-  doc.setFontSize(14)
-  doc.setTextColor(255, 80, 74)
-  doc.text('Alertas de Stock', 14, yPos)
-  
-  doc.autoTable({
-    startY: yPos + 5,
-    head: [['Producto', 'Stock Actual']],
-    body: alertasStock.value.map(a => [a.producto, `${a.stock} unidades`]),
-    theme: 'grid',
-    headStyles: { fillColor: [255, 80, 74], textColor: 255 },
-    styles: { fontSize: 9 },
-    margin: { left: 14, right: 14 }
-  })
-  
-  // Guardar PDF
-  doc.save(`reporte_${selectedReport.value}_${new Date().getTime()}.pdf`)
 }
 
 onMounted(() => { 
@@ -430,57 +877,27 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.layout { display: grid; grid-template-columns: 260px 1fr; height: 100vh; overflow: hidden; }
+.layout {
+  width: 100%;
+  height: 100vh;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  overflow: hidden;
+}
 
 .page { 
   position: relative; 
   padding: 26px;
   padding-bottom: 40px;
-  height: 100vh;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   box-sizing: border-box;
-  
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-  
-  &::-webkit-scrollbar {
-    width: 8px;
-  }
-  
-  &::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  
-  &::-webkit-scrollbar-thumb {
-    background: transparent;
-    border-radius: 10px;
-    transition: background 0.3s ease;
-  }
-  
-  &:hover {
-    scrollbar-color: rgba(138, 43, 226, 0.5) rgba(255, 255, 255, 0.05);
-    
-    &::-webkit-scrollbar-track {
-      background: rgba(255, 255, 255, 0.05);
-    }
-    
-    &::-webkit-scrollbar-thumb {
-      background: linear-gradient(180deg, rgba(138, 43, 226, 0.6), rgba(189, 147, 255, 0.4));
-      
-      &:hover {
-        background: linear-gradient(180deg, rgba(138, 43, 226, 0.8), rgba(189, 147, 255, 0.6));
-      }
-    }
-  }
 }
 .page::before {
   content: "";
-  position: fixed;
-  top: 0;
-  left: 260px;
-  right: 0;
-  bottom: 0;
+  position: absolute;
+  inset: 0;
   pointer-events: none;
   background:
     radial-gradient(1200px 600px at 10% 10%, rgba(138,43,226,0.10), transparent 60%),
@@ -506,8 +923,10 @@ onBeforeUnmount(() => {
 .filters-card { background: linear-gradient(180deg, rgba(18,0,30,0.85), rgba(10,0,20,0.85)); border: 2px solid rgba(138,43,226,0.35); border-radius: 16px; padding: 20px; display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
 .filter-group { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 180px; }
 .filter-group label { color: #f0e1ff; font-size: 0.9rem; font-weight: 600; }
-.filter-group input, .filter-group select { padding: 10px 14px; border: 1px solid rgba(189,147,255,0.25); background: rgba(255,255,255,0.05); border-radius: 8px; color: #ffffff; font-size: 0.9rem; }
-.filter-group input:focus, .filter-group select:focus { outline: none; border-color: rgba(189,147,255,0.5); background: rgba(255,255,255,0.08); }
+.filter-group input, .filter-group select { padding: 10px 14px; border: 1px solid rgba(189,147,255,0.25); background: rgba(20,0,35,0.85); border-radius: 8px; color: #ffffff; font-size: 0.9rem; }
+.filter-group input:focus, .filter-group select:focus { outline: none; border-color: rgba(189,147,255,0.5); background: rgba(20,0,35,0.95); }
+.filter-group select { appearance: none; -webkit-appearance: none; -moz-appearance: none; }
+.filter-group select option { background-color: #140024; color: #ffffff; }
 .btn-filter { padding: 10px 20px; background: linear-gradient(135deg, #6B1FA8, #8B5CF6); color: #fff; border: none; border-radius: 10px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: all .2s ease; }
 .btn-filter:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(138,43,226,0.3); }
 
@@ -544,8 +963,120 @@ onBeforeUnmount(() => {
 .list-item i { color: #ffffff; }
 .empty { color: #a89bb9; text-align: center; padding: 20px; }
 
+/* Empty state (large) */
+.empty-body { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding: 60px 24px; border: 2px dashed rgba(138,43,226,0.35); border-radius: 18px; background: rgba(189,147,255,0.08); min-height: 45vh; text-align:center }
+.empty-body i { font-size: 3rem; color:#bd93ff }
+.empty-body .empty-title { font-weight: 800; color: #ffffff; font-size: 1.4rem; letter-spacing: .3px; }
+.empty-body .empty-sub { font-size: 1.05rem; color: #c7b8e6; }
+
 .rank { width: 32px; height: 32px; background: linear-gradient(135deg, #4B0082, #6B1FA8); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #ffffff; font-size: 0.9rem; }
 .qty.warn { color: #ff8074; font-weight: 700; }
+
+/* Tabla resumen sólo para PDF */
+.print-summary {
+  display: none;
+}
+
+.print-summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 16px 0;
+}
+
+.print-summary-title {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+}
+
+.print-summary-table th,
+.print-summary-table td {
+  border: 1px solid #dddddd;
+  padding: 6px 8px;
+  font-size: 0.9rem;
+  text-align: left;
+}
+
+.print-summary-table th {
+  background: #f5f5f5;
+  font-weight: 600;
+}
+
+@media print {
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .layout {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Ocultar sidebar, gráficos y botones/controles en impresión */
+  :deep(.onoxfri-sidebar),
+  .header-actions,
+  .filters-section,
+  .charts-section,
+  .btn-export,
+  .btn-filter {
+    display: none !important;
+  }
+
+  .page {
+    padding: 0;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .page::before {
+    display: none !important;
+  }
+
+  .card,
+  .card-header,
+  .card-body,
+  .table-section,
+  .grid,
+  .kpis,
+  .charts-section {
+    background: #ffffff !important;
+    border-color: #000000 !important;
+    box-shadow: none !important;
+  }
+
+  /* Mostrar tabla resumen sólo en PDF */
+  .print-summary {
+    display: block !important;
+    margin: 12px 0 20px;
+  }
+
+  /* Texto y etiquetas en negro para todo el contenido del reporte */
+  .page *,
+  .kpi-label,
+  .kpi-value,
+  .list-item .name,
+  .list-item .qty,
+  .empty-body,
+  .empty-body * {
+    color: #000000 !important;
+    text-shadow: none !important;
+  }
+
+  .providers-table thead {
+    background: #f0f0f0 !important;
+  }
+
+  .providers-table th,
+  .providers-table td {
+    color: #000000 !important;
+    border-color: #000000 !important;
+  }
+
+  .page-header h1,
+  .page-header h1.page-title {
+    color: #000000 !important;
+    text-shadow: none !important;
+  }
+}
 
 @media (max-width: 1100px) {
   .layout { grid-template-columns: 80px 1fr; }

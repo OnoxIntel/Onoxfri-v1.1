@@ -137,6 +137,10 @@
                 <label>Slogan</label>
                 <input type="text" v-model="form.slogan" />
               </div>
+              <div class="form-group">
+                <label>Logo (URL)</label>
+                <input type="url" v-model="form.logo" />
+              </div>
               <div class="form-row">
                 <div class="form-group">
                   <label>Email *</label>
@@ -192,6 +196,7 @@
 <script setup>
 import { reactive, ref, onMounted, onBeforeUnmount, computed, defineAsyncComponent } from 'vue'
 import Sidebar from '@/components/Sidebar.vue'
+import { empresaService } from '@/services/empresa.service'
 
 const MobileEmpresas = defineAsyncComponent(() => import('./mobile/Empresas.vue'))
 
@@ -202,35 +207,30 @@ const handleResize = () => { isMobile.value = window.innerWidth <= 992 }
 const showModal = ref(false)
 
 const empresa = reactive({
-  nombre: 'Tech Solutions SAC',
-  slogan: 'Innovación y Tecnología para tu Negocio',
-  logo: 'https://ui-avatars.com/api/?name=Tech+Solutions&size=200&background=4B0082&color=fff&bold=true',
-  ubicacion: 'Lima, Perú',
-  fundacion: '2015',
-  empleados: 50,
-  ruc: '20123456789',
-  email: 'contacto@techsolutions.com',
-  telefono: '+51 987 654 321',
-  website: 'https://techsolutions.com',
-  direccion: 'Av. Principal 123, San Isidro, Lima',
-  descripcion: 'Somos una empresa líder en soluciones tecnológicas, especializada en desarrollo de software, consultoría IT y transformación digital. Con más de 8 años de experiencia, ayudamos a empresas de todos los tamaños a alcanzar sus objetivos mediante la implementación de tecnologías innovadoras y soluciones personalizadas.',
-  proyectos: 150,
-  clientes: 85,
-  premios: 12,
-  crecimiento: 35,
-  equipo: [
-    { id: 1, nombre: 'Carlos Mendoza', cargo: 'CEO & Fundador', avatar: 'https://ui-avatars.com/api/?name=Carlos+Mendoza&size=100&background=6B1FA8&color=fff' },
-    { id: 2, nombre: 'Ana García', cargo: 'CTO', avatar: 'https://ui-avatars.com/api/?name=Ana+Garcia&size=100&background=8B5CF6&color=fff' },
-    { id: 3, nombre: 'Luis Torres', cargo: 'Director de Proyectos', avatar: 'https://ui-avatars.com/api/?name=Luis+Torres&size=100&background=A78BFA&color=fff' },
-    { id: 4, nombre: 'María Rodríguez', cargo: 'Gerente de Ventas', avatar: 'https://ui-avatars.com/api/?name=Maria+Rodriguez&size=100&background=C4B5FD&color=000' },
-    { id: 5, nombre: 'Pedro Sánchez', cargo: 'Líder de Desarrollo', avatar: 'https://ui-avatars.com/api/?name=Pedro+Sanchez&size=100&background=DDD6FE&color=000' },
-    { id: 6, nombre: 'Laura Fernández', cargo: 'Diseñadora UX/UI', avatar: 'https://ui-avatars.com/api/?name=Laura+Fernandez&size=100&background=EDE9FE&color=000' },
-  ]
+  id: null,
+  nombre: '',
+  slogan: '',
+  logo: '',
+  ubicacion: '',
+  fundacion: '',
+  empleados: 0,
+  ruc: '',
+  email: '',
+  telefono: '',
+  website: '',
+  direccion: '',
+  descripcion: '',
+  proyectos: 0,
+  clientes: 0,
+  premios: 0,
+  crecimiento: 0,
+  equipo: []
 })
 
 const form = reactive({
   nombre: '',
   slogan: '',
+  logo: '',
   ruc: '',
   email: '',
   telefono: '',
@@ -242,11 +242,52 @@ const form = reactive({
   descripcion: ''
 })
 
+const cargarEmpresa = async () => {
+  try {
+    const resp = await empresaService.getMyEmpresas()
+    const data = resp?.data || resp // según cómo responda el backend
+
+    if (!data) return
+
+    const e = Array.isArray(data) ? data[0] : data
+    if (!e) return
+
+    const nombreEmpresa = e.nombre_empresa ?? e.nombre ?? ''
+    const fallbackLogo = nombreEmpresa
+      ? `https://ui-avatars.com/api/?name=${encodeURIComponent(nombreEmpresa)}&size=200&background=4B0082&color=fff&bold=true`
+      : empresa.logo
+
+    Object.assign(empresa, {
+      id: e.id ?? null,
+      nombre: nombreEmpresa,
+      slogan: e.slogan ?? '',
+      logo: e.logo_url || fallbackLogo,
+      ubicacion: e.ubicacion ?? '',
+      fundacion: e.fundacion ?? '',
+      empleados: e.empleados ?? 0,
+      ruc: e.ruc ?? '',
+      email: e.email ?? '',
+      telefono: e.telefono ?? '',
+      website: e.website ?? '',
+      direccion: e.direccion ?? '',
+      descripcion: e.descripcion ?? '',
+      proyectos: e.proyectos ?? 0,
+      clientes: e.clientes ?? 0,
+      premios: e.premios ?? 0,
+      crecimiento: e.crecimiento ?? 0,
+      equipo: Array.isArray(e.equipo) ? e.equipo : empresa.equipo,
+    })
+  } catch (e) {
+    // si falla, empresa queda con valores vacíos
+  }
+}
+
 const editarEmpresa = () => {
   // Copiar datos actuales al formulario
   Object.assign(form, {
     nombre: empresa.nombre,
     slogan: empresa.slogan,
+    logo: empresa.logo,
     ruc: empresa.ruc,
     email: empresa.email,
     telefono: empresa.telefono,
@@ -264,11 +305,30 @@ const closeModal = () => {
   showModal.value = false
 }
 
-const guardarCambios = () => {
-  // Actualizar datos de la empresa
-  Object.assign(empresa, {
-    nombre: form.nombre,
+const guardarCambios = async () => {
+  if (!empresa.id) {
+    Object.assign(empresa, {
+      nombre: form.nombre,
+      slogan: form.slogan,
+      logo: form.logo,
+      ruc: form.ruc,
+      email: form.email,
+      telefono: form.telefono,
+      website: form.website,
+      ubicacion: form.ubicacion,
+      direccion: form.direccion,
+      empleados: form.empleados,
+      fundacion: form.fundacion,
+      descripcion: form.descripcion
+    })
+    closeModal()
+    return
+  }
+
+  const payload = {
+    nombre_empresa: form.nombre,
     slogan: form.slogan,
+    logo_url: form.logo,
     ruc: form.ruc,
     email: form.email,
     telefono: form.telefono,
@@ -278,19 +338,46 @@ const guardarCambios = () => {
     empleados: form.empleados,
     fundacion: form.fundacion,
     descripcion: form.descripcion
-  })
+  }
+
+  try {
+    const resp = await empresaService.updateEmpresa(empresa.id, payload)
+    const updated = resp?.data || resp || {}
+
+    Object.assign(empresa, {
+      nombre: updated.nombre_empresa ?? form.nombre,
+      slogan: updated.slogan ?? form.slogan,
+      logo: updated.logo_url ?? form.logo,
+      ruc: updated.ruc ?? form.ruc,
+      email: updated.email ?? form.email,
+      telefono: updated.telefono ?? form.telefono,
+      website: updated.website ?? form.website,
+      ubicacion: updated.ubicacion ?? form.ubicacion,
+      direccion: updated.direccion ?? form.direccion,
+      empleados: updated.empleados ?? form.empleados,
+      fundacion: updated.fundacion ?? form.fundacion,
+      descripcion: updated.descripcion ?? form.descripcion
+    })
+  } catch (e) {
+    // si falla, mantener los datos en formulario sin actualizar empresa
+  }
+
   closeModal()
 }
 
-onMounted(() => window.addEventListener('resize', handleResize))
+onMounted(() => {
+  cargarEmpresa()
+  window.addEventListener('resize', handleResize)
+})
 onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
 </script>
 
 <style scoped>
 .layout {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: 260px minmax(0, 1fr);
   height: 100vh;
+  width: 100%;
   background: linear-gradient(135deg, #0a0015 0%, #1a0030 50%, #0a0015 100%);
   position: relative;
   overflow: hidden;
@@ -311,6 +398,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
   padding: 26px;
   padding-bottom: 40px;
   height: 100vh;
+  width: 100%;
   overflow-y: auto;
   overflow-x: hidden;
   box-sizing: border-box;

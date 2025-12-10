@@ -30,8 +30,8 @@
 
       <section class="products-list">
         <div v-if="filteredProducts.length === 0" class="empty">
-          <i class="bi bi-inbox"></i>
-          <p>No hay productos</p>
+          <i class="bi bi-box-seam"></i>
+          <p>Sé el primero en empezar</p>
         </div>
         <div v-for="producto in filteredProducts" :key="producto.id" class="product-card">
           <div class="product-header">
@@ -85,12 +85,9 @@
               </div>
               <div class="form-group">
                 <label>Categoría *</label>
-                <select v-model="form.categoria" required>
+                <select v-model="form.category_id" required>
                   <option value="">Seleccionar...</option>
-                  <option value="Electrónica">Electrónica</option>
-                  <option value="Ropa">Ropa</option>
-                  <option value="Alimentos">Alimentos</option>
-                  <option value="Hogar">Hogar</option>
+                  <option v-for="categoria in categories" :key="categoria.id" :value="categoria.id">{{ categoria.nombre }}</option>
                 </select>
               </div>
               <div class="form-row">
@@ -146,15 +143,18 @@
 
 <script setup>
 import { reactive, ref, onMounted, computed } from 'vue'
+import apiClient from '@/apiClient'
 
 const stats = reactive({ totalProductos: 0, stockBajo: 0, totalCategorias: 0, valorTotal: '$0' })
 const productos = ref([])
+const categories = ref([])
+
 const searchQuery = ref('')
 const showModal = ref(false)
 const showDeleteModal = ref(false)
 const editMode = ref(false)
 const productToDelete = ref(null)
-const form = reactive({ id: null, nombre: '', categoria: '', precio: 0, stock: 0, stock_minimo: 5, activo: true })
+const form = reactive({ id: null, nombre: '', category_id: null, precio: 0, stock: 0, stock_minimo: 5, activo: true })
 
 const filteredProducts = computed(() => {
   if (!searchQuery.value) return productos.value
@@ -164,13 +164,18 @@ const filteredProducts = computed(() => {
   )
 })
 
-const load = () => {
-  productos.value = [
-    { id: 1, nombre: 'Laptop HP', categoria: 'Electrónica', precio: 850, stock: 15, stock_minimo: 5, activo: true },
-    { id: 2, nombre: 'Mouse Logitech', categoria: 'Electrónica', precio: 25.5, stock: 3, stock_minimo: 10, activo: true },
-    { id: 3, nombre: 'Teclado Mecánico', categoria: 'Electrónica', precio: 120, stock: 8, stock_minimo: 5, activo: true },
-  ]
-  updateStats()
+const load = async () => {
+  try {
+    const { data } = await apiClient.get('/services')
+    productos.value = data && data.success ? (data.data || []) : []
+  } catch { productos.value = [] } finally { updateStats() }
+}
+
+const loadCategories = async () => {
+  try {
+    const { data } = await apiClient.get('/categories')
+    if (data && data.success) categories.value = data.data
+  } catch {}
 }
 
 const updateStats = () => {
@@ -183,25 +188,34 @@ const updateStats = () => {
 const openModal = (producto = null) => {
   if (producto) {
     editMode.value = true
-    Object.assign(form, producto)
+    Object.assign(form, {
+      id: producto.id,
+      nombre: producto.nombre,
+      category_id: producto.category_id ?? null,
+      precio: producto.precio,
+      stock: producto.stock,
+      stock_minimo: producto.stock_minimo,
+      activo: producto.activo,
+    })
   } else {
     editMode.value = false
-    Object.assign(form, { id: null, nombre: '', categoria: '', precio: 0, stock: 0, stock_minimo: 5, activo: true })
+    Object.assign(form, { id: null, nombre: '', category_id: null, precio: 0, stock: 0, stock_minimo: 5, activo: true })
   }
   showModal.value = true
 }
 
 const closeModal = () => { showModal.value = false }
 
-const saveProduct = () => {
-  if (editMode.value) {
-    const index = productos.value.findIndex(p => p.id === form.id)
-    if (index !== -1) productos.value[index] = { ...form }
-  } else {
-    productos.value.push({ ...form, id: Math.max(...productos.value.map(p => p.id), 0) + 1 })
-  }
-  updateStats()
-  closeModal()
+const saveProduct = async () => {
+  try {
+    if (editMode.value) {
+      await apiClient.put('/services', { ...form }, { params: { id: form.id } })
+    } else {
+      await apiClient.post('/services', { ...form })
+    }
+    await load()
+    closeModal()
+  } catch {}
 }
 
 const confirmDelete = (producto) => {
@@ -209,13 +223,14 @@ const confirmDelete = (producto) => {
   showDeleteModal.value = true
 }
 
-const deleteProduct = () => {
-  productos.value = productos.value.filter(p => p.id !== productToDelete.value.id)
-  updateStats()
-  showDeleteModal.value = false
+const deleteProduct = async () => {
+  try {
+    await apiClient.delete('/services', { params: { id: productToDelete.value.id } })
+    await load()
+  } catch {} finally { showDeleteModal.value = false }
 }
 
-onMounted(() => load())
+onMounted(() => { load(); loadCategories() })
 </script>
 
 <style scoped>
@@ -281,5 +296,5 @@ onMounted(() => load())
 .btn-delete-confirm { padding: 12px; border: none; background: linear-gradient(135deg, #ff5040, #ff8074); color: #ffffff; border-radius: 8px; font-weight: 600; }
 .warning-text { color: #ff8074; font-size: 0.85rem; margin-top: 8px; }
 .empty { text-align: center; padding: 40px 20px; color: #a89bb9; }
-.empty i { font-size: 3rem; margin-bottom: 12px; display: block; }
+.empty i { font-size: 3rem; margin-bottom: 12px; display: block; color: #bd93ff; }
 </style>

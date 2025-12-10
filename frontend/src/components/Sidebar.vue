@@ -42,8 +42,8 @@
         class="btn-secondary-futuristic settings-btn"
         @click="goToSettings"
       >
-        <i class="fas fa-cog"></i>
-        Configuración
+        <i class="bi bi-question-circle"></i>
+        Ayuda
       </button>
       
       <button
@@ -80,7 +80,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import apiClient from '@/apiClient'
 
@@ -93,51 +93,45 @@ const currentUserRole = ref('')
 const showLogoutModal = ref(false)
 const isLoggingOut = ref(false)
 
-// Elementos del menú
-const menuItems = ref([
-  {
-    id: 'dashboard',
-    label: 'Dashboard',
-    route: '/dashboard',
-    icon: 'bi bi-grid-1x2-fill'
-  },
-  {
-    id: 'productos',
-    label: 'Productos',
-    route: '/productos',
-    icon: 'bi bi-box-seam'
-  },
-  {
-    id: 'categorias',
-    label: 'Categorías',
-    route: '/categorias',
-    icon: 'bi bi-tags'
-  },
-  {
-    id: 'empresas',
-    label: 'Empresas',
-    route: '/empresas',
-    icon: 'bi bi-building'
-  },
-  {
-    id: 'inventario',
-    label: 'Inventario',
-    route: '/inventario',
-    icon: 'bi bi-clipboard-check'
-  },
-  {
-    id: 'reportes',
-    label: 'Reportes',
-    route: '/reportes',
-    icon: 'bi bi-graph-up'
-  },
-  {
-    id: 'usuarios',
-    label: 'Usuarios',
-    route: '/usuarios',
-    icon: 'bi bi-people'
+const empresaVisible = ref(false)
+
+const computeEmpresaVisible = () => {
+  try {
+    const flag = localStorage.getItem('empresa_visible') === '1'
+    const hasName = !!(currentUser.value?.empresa_nombre)
+    empresaVisible.value = !!(flag || hasName)
+  } catch {
+    empresaVisible.value = false
   }
-])
+}
+
+const menuItems = computed(() => {
+  // Orden consecutivo por procesos:
+  // 1) Dashboard
+  // 2) Operación principal: Inventario, Servicios, Pedidos, Caja
+  // 3) Maestros: Clientes, Proveedores, Categorías, Empresas (condicional)
+  // 4) Gestión y análisis: Suscripciones, Pagos, Reportes, Usuarios
+  const items = [
+    { id: 'dashboard', label: 'Dashboard', route: '/dashboard', icon: 'bi bi-grid-1x2-fill' },
+    { id: 'inventario', label: 'Inventario', route: '/inventario', icon: 'bi bi-clipboard-check' },
+    { id: 'servicios', label: 'Servicios', route: '/servicios', icon: 'bi bi-broadcast' },
+    { id: 'pedidos', label: 'Pedidos', route: '/pedidos', icon: 'bi bi-bag-check' },
+    { id: 'caja', label: 'Caja', route: '/caja', icon: 'bi bi-cash-coin' },
+    { id: 'clientes', label: 'Clientes', route: '/clientes', icon: 'bi bi-people-fill' },
+    { id: 'proveedores', label: 'Proveedores', route: '/proveedores', icon: 'bi bi-truck' },
+    { id: 'categorias', label: 'Categorías', route: '/categorias', icon: 'bi bi-tags' },
+  ]
+  if (empresaVisible.value) {
+    items.push({ id: 'empresas', label: 'Empresas', route: '/empresas', icon: 'bi bi-building' })
+  }
+  items.push(
+    { id: 'suscripciones', label: 'Suscripciones', route: '/suscripciones', icon: 'bi bi-badge-hd' },
+    { id: 'pagos', label: 'Pagos', route: '/pagos', icon: 'bi bi-credit-card' },
+    { id: 'reportes', label: 'Reportes', route: '/reportes', icon: 'bi bi-graph-up' },
+    { id: 'usuarios', label: 'Usuarios', route: '/usuarios', icon: 'bi bi-people' },
+  )
+  return items
+})
 
 // Computed
 const isActiveRoute = (itemRoute) => {
@@ -151,7 +145,7 @@ const handleNavClick = () => {
 }
 
 const goToSettings = () => {
-  router.push('/configuracion')
+  router.push('/ayuda')
 }
 
 const handleLogout = async () => {
@@ -255,8 +249,20 @@ const loadUserInfo = async () => {
 }
 
 // Lifecycle
+const onStorage = (e) => {
+  if (!e || e.key === 'empresa_visible' || e.key === 'empresa_nombre') {
+    computeEmpresaVisible()
+  }
+}
+
 onMounted(() => {
   loadUserInfo()
+  computeEmpresaVisible()
+  window.addEventListener('storage', onStorage)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('storage', onStorage)
 })
 
 // Computed display values

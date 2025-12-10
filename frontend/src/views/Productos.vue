@@ -54,7 +54,13 @@
                 </thead>
                 <tbody>
                   <tr v-if="filteredProducts.length === 0">
-                    <td colspan="7" class="empty">No hay productos registrados</td>
+                    <td colspan="7" class="empty">
+                      <div class="empty-state">
+                        <i class="bi bi-box-seam"></i>
+                        <div class="empty-title">Sé el primero en empezar</div>
+                        <div class="empty-sub">Aún no tienes productos registrados</div>
+                      </div>
+                    </td>
                   </tr>
                   <tr v-for="producto in filteredProducts" :key="producto.id">
                     <td>{{ producto.id }}</td>
@@ -109,12 +115,9 @@
                 </div>
                 <div class="form-group">
                   <label>Categoría *</label>
-                  <select v-model="form.categoria" required>
+                  <select v-model="form.category_id" required>
                     <option value="">Seleccionar...</option>
-                    <option value="Electrónica">Electrónica</option>
-                    <option value="Ropa">Ropa</option>
-                    <option value="Alimentos">Alimentos</option>
-                    <option value="Hogar">Hogar</option>
+                    <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
                   </select>
                 </div>
               </div>
@@ -177,6 +180,7 @@
 <script setup>
 import { reactive, ref, onMounted, onBeforeUnmount, computed, defineAsyncComponent } from 'vue'
 import Sidebar from '@/components/Sidebar.vue'
+import apiClient from '@/apiClient'
 
 const MobileProductos = defineAsyncComponent(() => import('./mobile/Productos.vue'))
 
@@ -186,12 +190,14 @@ const handleResize = () => { isMobile.value = window.innerWidth <= 992 }
 
 const stats = reactive({ totalProductos: 0, stockBajo: 0, totalCategorias: 0, valorTotal: '$0' })
 const productos = ref([])
+const categories = ref([])
+
 const searchQuery = ref('')
 const showModal = ref(false)
 const showDeleteModal = ref(false)
 const editMode = ref(false)
 const productToDelete = ref(null)
-const form = reactive({ id: null, nombre: '', categoria: '', precio: 0, stock: 0, stock_minimo: 5, activo: true })
+const form = reactive({ id: null, nombre: '', category_id: null, precio: 0, stock: 0, stock_minimo: 5, activo: true })
 
 const filteredProducts = computed(() => {
   if (!searchQuery.value) return productos.value
@@ -201,13 +207,18 @@ const filteredProducts = computed(() => {
   )
 })
 
-const load = () => {
-  productos.value = [
-    { id: 1, nombre: 'Laptop HP', categoria: 'Electrónica', precio: 850, stock: 15, stock_minimo: 5, activo: true },
-    { id: 2, nombre: 'Mouse Logitech', categoria: 'Electrónica', precio: 25.5, stock: 3, stock_minimo: 10, activo: true },
-    { id: 3, nombre: 'Teclado Mecánico', categoria: 'Electrónica', precio: 120, stock: 8, stock_minimo: 5, activo: true },
-  ]
-  updateStats()
+const load = async () => {
+  try {
+    const { data } = await apiClient.get('/services')
+    productos.value = data && data.success ? (data.data || []) : []
+  } catch { productos.value = [] } finally { updateStats() }
+}
+
+const loadCategories = async () => {
+  try {
+    const { data } = await apiClient.get('/categories')
+    if (data && data.success) categories.value = data.data
+  } catch {}
 }
 
 const updateStats = () => {
@@ -220,25 +231,34 @@ const updateStats = () => {
 const openModal = (producto = null) => {
   if (producto) {
     editMode.value = true
-    Object.assign(form, producto)
+    Object.assign(form, {
+      id: producto.id,
+      nombre: producto.nombre,
+      category_id: producto.category_id ?? null,
+      precio: producto.precio,
+      stock: producto.stock,
+      stock_minimo: producto.stock_minimo,
+      activo: producto.activo,
+    })
   } else {
     editMode.value = false
-    Object.assign(form, { id: null, nombre: '', categoria: '', precio: 0, stock: 0, stock_minimo: 5, activo: true })
+    Object.assign(form, { id: null, nombre: '', category_id: null, precio: 0, stock: 0, stock_minimo: 5, activo: true })
   }
   showModal.value = true
 }
 
 const closeModal = () => { showModal.value = false }
 
-const saveProduct = () => {
-  if (editMode.value) {
-    const index = productos.value.findIndex(p => p.id === form.id)
-    if (index !== -1) productos.value[index] = { ...form }
-  } else {
-    productos.value.push({ ...form, id: Math.max(...productos.value.map(p => p.id), 0) + 1 })
-  }
-  updateStats()
-  closeModal()
+const saveProduct = async () => {
+  try {
+    if (editMode.value) {
+      await apiClient.put('/services', { ...form }, { params: { id: form.id } })
+    } else {
+      await apiClient.post('/services', { ...form })
+    }
+    await load()
+    closeModal()
+  } catch {}
 }
 
 const confirmDelete = (producto) => {
@@ -246,13 +266,14 @@ const confirmDelete = (producto) => {
   showDeleteModal.value = true
 }
 
-const deleteProduct = () => {
-  productos.value = productos.value.filter(p => p.id !== productToDelete.value.id)
-  updateStats()
-  showDeleteModal.value = false
+const deleteProduct = async () => {
+  try {
+    await apiClient.delete('/services', { params: { id: productToDelete.value.id } })
+    await load()
+  } catch {} finally { showDeleteModal.value = false }
 }
 
-onMounted(() => { load(); window.addEventListener('resize', handleResize) })
+onMounted(() => { load(); loadCategories(); window.addEventListener('resize', handleResize) })
 onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
 </script>
 
@@ -358,7 +379,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
 .badge.active { background: rgba(160,255,143,0.15); color: #a0ff8f; }
 .badge.inactive { background: rgba(255,128,116,0.15); color: #ff8074; }
 .empty { color: #a89bb9; text-align: center; padding: 20px; }
-
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 0; }
+.empty-state i { font-size: 2.2rem; color: #bd93ff; }
+.empty-title { font-weight: 700; color: #ffffff; }
+.empty-sub { font-size: 0.9rem; color: #a89bb9; }
 .actions { display: flex; gap: 8px; }
 .btn-icon { width: 32px; height: 32px; border: none; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all .2s ease; }
 .btn-icon.edit { background: rgba(138,43,226,0.2); color: #bd93ff; }

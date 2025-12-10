@@ -1,32 +1,41 @@
 import { createRouter, createWebHistory } from "vue-router";
 import Landing from "../views/Landing.vue";
 import Auth from "../views/Auth.vue";
-import Dashboard from "../views/Dashboard.vue";
 import DashboardV2 from "../views/DashboardV2.vue";
 import Empresas from "../views/Empresas.vue";
-import Categorias from "../views/Categorias.vue";
-import Productos from "../views/Productos.vue";
-import Inventario from "../views/Inventario.vue";
+import Proveedores from "../views/Proveedores.vue";
+import Servicios from "../views/Servicios.vue";
+import InventarioV2 from "../views/InventarioV2.vue";
 import Reportes from "../views/Reportes.vue";
 import Usuarios from "../views/Usuarios.vue";
 import Configuracion from "../views/Configuracion.vue";
+import Pedidos from "../views/Pedidos.vue";
+import Caja from "../views/Caja.vue";
+import Categorias from "../views/Categorias.vue";
 import NotFound from "../views/NotFound.vue";
+import Clientes from "../views/Clientes.vue";
+import Suscripciones from "../views/Suscripciones.vue";
+import Pagos from "../views/Pagos.vue";
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: "/", name: "landing", component: Landing },
+    { path: "/suscripciones", name: "suscripciones", component: Suscripciones, meta: { requiresAuth: true } },
+    { path: "/pagos", name: "pagos", component: Pagos, meta: { requiresAuth: true } },
+    { path: "/clientes", name: "clientes", component: Clientes, meta: { requiresAuth: true } },
     { path: "/auth", name: "auth", component: Auth },
-
     { path: "/dashboard", name: "dashboard", component: DashboardV2, meta: { requiresAuth: true, fullWidth: true } },
-    { path: "/dashboard-old", name: "dashboard-old", component: Dashboard, meta: { requiresAuth: true } },
     { path: "/empresas", name: "empresas", component: Empresas, meta: { requiresAuth: true } },
+    { path: "/proveedores", name: "proveedores", component: Proveedores, meta: { requiresAuth: true } },
+    { path: "/servicios", name: "servicios", component: Servicios, meta: { requiresAuth: true } },
+    { path: "/inventario", name: "inventario", component: InventarioV2, meta: { requiresAuth: true } },
+    { path: "/pedidos", name: "pedidos", component: Pedidos, meta: { requiresAuth: true } },
+    { path: "/caja", name: "caja", component: Caja, meta: { requiresAuth: true } },
     { path: "/categorias", name: "categorias", component: Categorias, meta: { requiresAuth: true } },
-    { path: "/productos", name: "productos", component: Productos, meta: { requiresAuth: true } },
-    { path: "/inventario", name: "inventario", component: Inventario, meta: { requiresAuth: true } },
     { path: "/reportes", name: "reportes", component: Reportes, meta: { requiresAuth: true } },
     { path: "/usuarios", name: "usuarios", component: Usuarios, meta: { requiresAuth: true } },
-    { path: "/configuracion", name: "configuracion", component: Configuracion, meta: { requiresAuth: true } },
+    { path: "/ayuda", name: "ayuda", component: Configuracion, meta: { requiresAuth: true } },
 
     { path: "/:pathMatch(.*)*", name: "not-found", component: NotFound },
   ],

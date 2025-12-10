@@ -1,29 +1,36 @@
 <template>
   <component :is="currentComponent" v-if="isMobile" />
   <div v-else class="layout">
-    <Sidebar />
+    <div class="sidebar-col">
+      <Sidebar />
+    </div>
     <main class="page">
       <div class="page-header">
-        <h1><i class="bi bi-box-seam"></i> Gestión de Inventario</h1>
+        <h1 class="page-title"><i class="bi bi-box-seam"></i> Gestión de Inventario</h1>
         <div class="header-actions">
           <div class="search-box">
             <i class="bi bi-search"></i>
-            <input type="text" v-model="searchQuery" placeholder="Buscar producto..." />
+            <input type="text" v-model="searchQuery" placeholder="Buscar servicio..." />
           </div>
+          <button class="btn-add" @click="exportToPdf">
+            <i class="bi bi-filetype-pdf"></i> Exportar PDF
+          </button>
           <button class="btn-add" @click="openModal()">
-            <i class="bi bi-plus-circle"></i> Nuevo Producto
+            <i class="bi bi-plus-circle"></i> Nuevo Servicio
           </button>
         </div>
       </div>
 
       <section class="kpis">
         <div class="kpi">
-          <div class="kpi-label">Total Productos</div>
+          <div class="kpi-label">Total Servicios</div>
           <div class="kpi-value">{{ stats.totalProductos }}</div>
         </div>
         <div class="kpi">
-          <div class="kpi-label">Stock Bajo</div>
-          <div class="kpi-value warn">{{ stats.stockBajo }}</div>
+          <div class="kpi-label">{{ stats.stockBajo > 0 ? 'Stock Bajo' : 'Stock' }}</div>
+          <div class="kpi-value warn">
+            {{ stats.stockBajo > 0 ? stats.stockBajo : stats.totalStock }}
+          </div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Sin Stock</div>
@@ -42,11 +49,11 @@
           </div>
           <div class="card-body">
             <div class="table-container">
-              <table class="products-table">
+              <table class="services-table">
                 <thead>
                   <tr>
                     <th>ID</th>
-                    <th>Producto</th>
+                    <th>Servicio</th>
                     <th>Categoría</th>
                     <th>Stock Actual</th>
                     <th>Stock Mínimo</th>
@@ -57,11 +64,17 @@
                 </thead>
                 <tbody>
                   <tr v-if="filteredInventario.length === 0">
-                    <td colspan="8" class="empty">No hay productos en inventario</td>
+                    <td colspan="8" class="empty">
+                      <div class="empty-state">
+                        <i class="bi bi-box-seam"></i>
+                        <div class="empty-title">Sé el primero en empezar</div>
+                        <div class="empty-sub">Aún no tienes servicios en inventario</div>
+                      </div>
+                    </td>
                   </tr>
                   <tr v-for="item in filteredInventario" :key="item.id">
                     <td>{{ item.id }}</td>
-                    <td class="product-name">
+                    <td class="service-name">
                       <i class="bi bi-box"></i>
                       {{ item.nombre }}
                     </td>
@@ -98,7 +111,7 @@
           <div class="modal-header">
             <h3>
               <i :class="editMode ? 'bi bi-pencil' : 'bi bi-plus-circle'"></i>
-              {{ editMode ? 'Editar Producto' : 'Nuevo Producto' }}
+              {{ editMode ? 'Editar Servicio' : 'Nuevo Servicio' }}
             </h3>
             <button class="btn-close" @click="closeModal"><i class="bi bi-x"></i></button>
           </div>
@@ -106,7 +119,7 @@
             <form @submit.prevent="saveItem">
               <div class="form-row">
                 <div class="form-group">
-                  <label>Nombre del Producto *</label>
+                  <label>Nombre del Servicio *</label>
                   <input type="text" v-model="form.nombre" required />
                 </div>
                 <div class="form-group">
@@ -139,7 +152,7 @@
                 <div class="form-group">
                   <div class="checkbox-group">
                     <input type="checkbox" id="activo" v-model="form.activo" />
-                    <label for="activo">Producto Activo</label>
+                    <label for="activo">Servicio Activo</label>
                   </div>
                 </div>
               </div>
@@ -179,6 +192,7 @@
 <script setup>
 import { reactive, ref, onMounted, onBeforeUnmount, computed, defineAsyncComponent } from 'vue'
 import Sidebar from '@/components/Sidebar.vue'
+import apiClient from '@/apiClient'
 
 const MobileInventario = defineAsyncComponent(() => import('./mobile/Inventario.vue'))
 
@@ -186,14 +200,14 @@ const isMobile = ref(window.innerWidth <= 992)
 const currentComponent = computed(() => isMobile.value ? MobileInventario : null)
 const handleResize = () => { isMobile.value = window.innerWidth <= 992 }
 
-const stats = reactive({ totalProductos: 0, stockBajo: 0, sinStock: 0, valorTotal: '0' })
+const stats = reactive({ totalProductos: 0, stockBajo: 0, sinStock: 0, totalStock: 0, valorTotal: '0' })
 const inventario = ref([])
 const searchQuery = ref('')
 const showModal = ref(false)
 const showDeleteModal = ref(false)
 const editMode = ref(false)
 const itemToDelete = ref(null)
-const form = reactive({ id: null, nombre: '', categoria: '', stockActual: 0, stockMinimo: 0, precio: 0, activo: true })
+const form = reactive({ id: null, nombre: '', categoria: '', stockActual: 0, stockMinimo: 0, lowStockLevel: null, noStockLevel: null, precio: 0, activo: true })
 
 const filteredInventario = computed(() => {
   if (!searchQuery.value) return inventario.value
@@ -204,27 +218,45 @@ const filteredInventario = computed(() => {
 })
 
 const getStockClass = (item) => {
-  if (item.stockActual === 0) return 'out'
-  if (item.stockActual <= item.stockMinimo) return 'low'
+  const lowLevel = item.lowStockLevel != null ? item.lowStockLevel : item.stockMinimo
+  const noLevel = item.noStockLevel != null ? item.noStockLevel : 0
+
+  if (item.stockActual <= noLevel) return 'out'
+  if (item.stockActual > noLevel && item.stockActual <= lowLevel) return 'low'
   return 'ok'
 }
 
-const load = () => {
-  inventario.value = [
-    { id: 1, nombre: 'Laptop HP Pavilion', categoria: 'Electrónica', stockActual: 15, stockMinimo: 5, precio: 899.99, activo: true },
-    { id: 2, nombre: 'Mouse Logitech', categoria: 'Electrónica', stockActual: 3, stockMinimo: 10, precio: 29.99, activo: true },
-    { id: 3, nombre: 'Teclado Mecánico', categoria: 'Electrónica', stockActual: 0, stockMinimo: 5, precio: 79.99, activo: true },
-    { id: 4, nombre: 'Monitor Samsung 24"', categoria: 'Electrónica', stockActual: 8, stockMinimo: 3, precio: 199.99, activo: true },
-    { id: 5, nombre: 'Camiseta Deportiva', categoria: 'Ropa', stockActual: 50, stockMinimo: 20, precio: 24.99, activo: true },
-    { id: 6, nombre: 'Zapatillas Running', categoria: 'Deportes', stockActual: 2, stockMinimo: 8, precio: 89.99, activo: true },
-  ]
-  updateStats()
+const load = async () => {
+  try {
+    const { data } = await apiClient.get('/services')
+    const rows = data && data.success ? (data.data || []) : []
+    inventario.value = rows.map(s => ({
+      id: s.id,
+      nombre: s.nombre,
+      categoria: s.categoria,
+      stockActual: s.stock,
+      stockMinimo: s.stock_minimo,
+      lowStockLevel: s.low_stock_level,
+      noStockLevel: s.no_stock_level,
+      precio: s.precio,
+      activo: s.activo,
+    }))
+  } catch { inventario.value = [] } finally { updateStats() }
 }
 
 const updateStats = () => {
   stats.totalProductos = inventario.value.length
-  stats.stockBajo = inventario.value.filter(i => i.stockActual > 0 && i.stockActual <= i.stockMinimo).length
-  stats.sinStock = inventario.value.filter(i => i.stockActual === 0).length
+  stats.stockBajo = inventario.value.filter(i => {
+    const lowLevel = i.lowStockLevel != null ? i.lowStockLevel : i.stockMinimo
+    const noLevel = i.noStockLevel != null ? i.noStockLevel : 0
+    return i.stockActual > noLevel && i.stockActual <= lowLevel
+  }).length
+
+  stats.sinStock = inventario.value.filter(i => {
+    const noLevel = i.noStockLevel != null ? i.noStockLevel : 0
+    return i.stockActual <= noLevel
+  }).length
+  stats.totalStock = inventario.value.reduce((sum, i) => sum + i.stockActual, 0)
   stats.valorTotal = inventario.value.reduce((sum, i) => sum + (i.stockActual * i.precio), 0).toFixed(2)
 }
 
@@ -234,24 +266,32 @@ const openModal = (item = null) => {
     Object.assign(form, { ...item })
   } else {
     editMode.value = false
-    Object.assign(form, { id: null, nombre: '', categoria: '', stockActual: 0, stockMinimo: 0, precio: 0, activo: true })
+    Object.assign(form, { id: null, nombre: '', categoria: '', stockActual: 0, stockMinimo: 0, lowStockLevel: null, noStockLevel: null, precio: 0, activo: true })
   }
   showModal.value = true
 }
 
 const closeModal = () => { showModal.value = false }
 
-const saveItem = () => {
-  if (editMode.value) {
-    const index = inventario.value.findIndex(i => i.id === form.id)
-    if (index !== -1) {
-      inventario.value[index] = { ...form }
-    }
-  } else {
-    inventario.value.push({ ...form, id: Math.max(...inventario.value.map(i => i.id), 0) + 1 })
+const saveItem = async () => {
+  const payload = {
+    nombre: form.nombre,
+    precio: form.precio,
+    stock: form.stockActual,
+    stock_minimo: form.stockMinimo,
+    low_stock_level: form.lowStockLevel,
+    no_stock_level: form.noStockLevel,
+    activo: form.activo,
   }
-  updateStats()
-  closeModal()
+  try {
+    if (editMode.value) {
+      await apiClient.put('/services', { ...payload }, { params: { id: form.id } })
+    } else {
+      await apiClient.post('/services', { ...payload })
+    }
+    await load()
+    closeModal()
+  } catch {}
 }
 
 const confirmDelete = (item) => {
@@ -259,18 +299,31 @@ const confirmDelete = (item) => {
   showDeleteModal.value = true
 }
 
-const deleteItem = () => {
-  inventario.value = inventario.value.filter(i => i.id !== itemToDelete.value.id)
-  updateStats()
-  showDeleteModal.value = false
+const deleteItem = async () => {
+  try {
+    await apiClient.delete('/services', { params: { id: itemToDelete.value.id } })
+    await load()
+  } catch (e) {
+  } finally {
+    showDeleteModal.value = false
+  }
 }
 
-onMounted(() => { load(); window.addEventListener('resize', handleResize) })
-onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
+const exportToPdf = () => {
+  window.print()
+}
+
 </script>
 
 <style scoped>
-.layout { display: grid; grid-template-columns: 260px 1fr; height: 100vh; overflow: hidden; }
+  /* ... */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 0;
+  }
 
 .page { 
   position: relative; 
@@ -280,46 +333,28 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
   overflow-y: auto;
   overflow-x: hidden;
   box-sizing: border-box;
-  
+}
+
+/* Scrollbar (Firefox) */
+.page {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
-  
-  &::-webkit-scrollbar {
-    width: 8px;
-  }
-  
-  &::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  
-  &::-webkit-scrollbar-thumb {
-    background: transparent;
-    border-radius: 10px;
-    transition: background 0.3s ease;
-  }
-  
-  &:hover {
-    scrollbar-color: rgba(138, 43, 226, 0.5) rgba(255, 255, 255, 0.05);
-    
-    &::-webkit-scrollbar-track {
-      background: rgba(255, 255, 255, 0.05);
-    }
-    
-    &::-webkit-scrollbar-thumb {
-      background: linear-gradient(180deg, rgba(138, 43, 226, 0.6), rgba(189, 147, 255, 0.4));
-      
-      &:hover {
-        background: linear-gradient(180deg, rgba(138, 43, 226, 0.8), rgba(189, 147, 255, 0.6));
-      }
-    }
-  }
 }
+
+/* Scrollbar (WebKit) */
+.page::-webkit-scrollbar { width: 8px; }
+.page::-webkit-scrollbar-track { background: transparent; }
+.page::-webkit-scrollbar-thumb { background: transparent; border-radius: 10px; transition: background 0.3s ease; }
+
+.page:hover { scrollbar-color: rgba(138, 43, 226, 0.5) rgba(255, 255, 255, 0.05); }
+.page:hover::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.05); }
+.page:hover::-webkit-scrollbar-thumb { background: linear-gradient(180deg, rgba(138, 43, 226, 0.6), rgba(189, 147, 255, 0.4)); }
 
 .page::before {
   content: "";
-  position: fixed;
+  position: absolute;
   top: 0;
-  left: 260px;
+  left: 0; /* overlay solo dentro del área de la página */
   right: 0;
   bottom: 0;
   pointer-events: none;
@@ -360,6 +395,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
 .list-item .name { color: #ffffff; font-weight: 600; }
 .list-item .qty, .list-item .time { color: #a89bb9; font-size: 0.85rem; }
 .empty { color: #a89bb9; text-align: center; padding: 20px; }
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 0; }
+.empty-state i { font-size: 2.2rem; color: #bd93ff; }
+.empty-title { font-weight: 700; color: #ffffff; }
+.empty-sub { font-size: 0.9rem; color: #a89bb9; }
 .list-item i { color: #ffffff; }
 
 @keyframes neon-pulse {
@@ -373,7 +412,16 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
 }
 
 .page-header { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; width: 100%; max-width: 100%; box-sizing: border-box; }
-.page-header h1 { margin: 0; font-family: 'Orbitron', monospace; font-size: 1.8rem; color: #ffffff; display: flex; align-items: center; gap: 12px; text-shadow: 0 0 8px rgba(255,255,255,.35); }
+.page-header h1.page-title {
+  margin: 0;
+  font-family: 'Orbitron', monospace;
+  font-size: 1.8rem;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-shadow: 0 0 8px rgba(255,255,255,.35), 0 0 16px rgba(255,255,255,.22);
+}
 
 .header-actions { display: flex; align-items: center; gap: 12px; }
 
@@ -381,19 +429,24 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
 .btn-add:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(138,43,226,0.35); }
 
 .table-section { position: relative; z-index: 1; margin-top: 20px; width: 100%; max-width: 100%; overflow: hidden; }
+
+/* Asegurar que el contenido quede sobre el overlay decorativo */
+.kpis, .table-section { position: relative; z-index: 1; }
+
 .search-box { position: relative; display: flex; align-items: center; }
 .search-box i { position: absolute; left: 12px; color: #a89bb9; }
 .search-box input { padding: 8px 12px 8px 36px; border: 1px solid rgba(189,147,255,0.25); background: rgba(255,255,255,0.05); border-radius: 8px; color: #ffffff; font-size: 0.9rem; width: 250px; }
 .search-box input:focus { outline: none; border-color: rgba(189,147,255,0.5); background: rgba(255,255,255,0.08); }
 
 .table-container { overflow-x: auto; max-width: 100%; }
-.products-table { width: 100%; border-collapse: collapse; }
-.products-table thead { background: rgba(138,43,226,0.15); }
-.products-table th { padding: 14px; text-align: left; color: #f0e1ff; font-weight: 700; font-size: 0.9rem; border-bottom: 2px solid rgba(138,43,226,0.3); }
-.products-table tbody tr { border-bottom: 1px solid rgba(189,147,255,0.15); transition: background .2s ease; }
-.products-table tbody tr:hover { background: rgba(189,147,255,0.08); }
-.products-table td { padding: 14px; color: #ffffff; font-size: 0.9rem; }
-.product-name { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.services-table { width: 100%; border-collapse: collapse; }
+.services-table thead { background: rgba(138,43,226,0.15); }
+.services-table th { padding: 14px; text-align: left; color: #f0e1ff; font-weight: 700; font-size: 0.9rem; border-bottom: 2px solid rgba(138,43,226,0.3); }
+.services-table tbody tr { border-bottom: 1px solid rgba(189,147,255,0.15); transition: background .2s ease; }
+.services-table tbody tr:hover { background: rgba(189,147,255,0.08); }
+.services-table td { padding: 14px; color: #ffffff; font-size: 0.9rem; }
+.service-name { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+
 .stock { padding: 4px 10px; border-radius: 6px; font-weight: 600; }
 .stock.ok { background: rgba(160,255,143,0.15); color: #a0ff8f; }
 .stock.low { background: rgba(255,200,87,0.15); color: #ffc857; }
@@ -423,8 +476,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .form-group { margin-bottom: 16px; display: flex; flex-direction: column; gap: 6px; }
 .form-group label { color: #f0e1ff; font-size: 0.9rem; font-weight: 600; }
-.form-group input, .form-group select, .form-group textarea { padding: 10px 14px; border: 1px solid rgba(189,147,255,0.25); background: rgba(255,255,255,0.05); border-radius: 8px; color: #ffffff; font-size: 0.9rem; font-family: inherit; }
-.form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: rgba(189,147,255,0.5); background: rgba(255,255,255,0.08); }
+.form-group input, .form-group select, .form-group textarea { padding: 10px 14px; border: 1px solid rgba(189,147,255,0.25); background: rgba(20,0,35,0.85); border-radius: 8px; color: #ffffff; font-size: 0.9rem; font-family: inherit; }
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: rgba(189,147,255,0.5); background: rgba(20,0,35,0.95); }
+.form-group select { appearance: none; -webkit-appearance: none; -moz-appearance: none; }
+.form-group select option { background-color: #140024; color: #ffffff; }
 .form-group textarea { resize: vertical; }
 .checkbox-group { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .checkbox-group input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
@@ -443,5 +498,85 @@ onBeforeUnmount(() => window.removeEventListener('resize', handleResize))
   .kpis { grid-template-columns: repeat(2, 1fr); }
   .grid { grid-template-columns: 1fr; }
   .span2 { grid-column: auto; }
+}
+
+/* Estado vacío */
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.empty-state i { font-size: 1.8rem; color: #bd93ff; }
+.empty-title { color: #ffffff; font-weight: 700; }
+.empty-sub { color: #a89bb9; font-size: 0.9rem; }
+
+/* En móvil (<= 992px) ocultar sidebar por CSS y usar una sola columna */
+@media (max-width: 992px) {
+  .sidebar-col { display: none !important; }
+  .layout { grid-template-columns: 1fr !important; }
+  :deep(.onoxfri-sidebar) { display: none !important; }
+}
+
+/* Reforzar layout para evitar que Sidebar se expanda */
+.layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); height: 100vh; min-height: 0; align-items: stretch; }
+.layout > * { min-width: 0; min-height: 0; }
+.sidebar-col { grid-column: 1 / 2; width: 260px; min-width: 260px; max-width: 260px; z-index: 0; }
+.sidebar-col :deep(.onoxfri-sidebar) { max-width: 260px; position: relative !important; height: 100%; }
+.page { grid-column: 2 / 3; z-index: 1; width: 100%; min-width: 0; min-height: 0; }
+
+@media print {
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .layout {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Ocultar sidebar y controles al imprimir */
+  .sidebar-col,
+  :deep(.onoxfri-sidebar),
+  .header-actions,
+  .btn-add,
+  .actions,
+  .search-box,
+  .modal-overlay {
+    display: none !important;
+  }
+
+  .page {
+    grid-column: 1 / 2 !important;
+    padding: 0;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .page::before {
+    display: none !important;
+  }
+
+  .kpis,
+  .table-section,
+  .card,
+  .card-header,
+  .card-body {
+    background: #ffffff !important;
+    border-color: #000000 !important;
+    box-shadow: none !important;
+  }
+
+  .services-table thead {
+    background: #f0f0f0 !important;
+  }
+
+  .services-table th,
+  .services-table td {
+    color: #000000 !important;
+    border-color: #000000 !important;
+  }
+
+  .page-header h1.page-title,
+  .kpi-label,
+  .kpi-value {
+    color: #000000 !important;
+    text-shadow: none !important;
+  }
 }
 </style>

@@ -22,6 +22,74 @@ SET time_zone = "+00:00";
 CREATE DATABASE IF NOT EXISTS `onoxfri` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 USE `onoxfri`;
 
+-- =====================================================
+-- MIGRACIÓN: Productos -> Servicios (inventario y precios)
+-- Ejecuta de forma segura si las tablas existen
+-- =====================================================
+SET @fk_checks := @@FOREIGN_KEY_CHECKS;
+SET FOREIGN_KEY_CHECKS = 0;
+
+-- 1) Eliminar vistas que referencian a products/stock_levels
+DROP VIEW IF EXISTS v_inventory_value;
+DROP VIEW IF EXISTS v_low_stock;
+DROP VIEW IF EXISTS v_inventory_value_by_category;
+DROP VIEW IF EXISTS v_stock_movements_by_period;
+
+-- 2) Quitar FKs antiguas si existen
+ALTER TABLE inventory_movements DROP FOREIGN KEY fk_mov_product;
+ALTER TABLE stock_levels DROP FOREIGN KEY fk_stock_product;
+ALTER TABLE price_history DROP FOREIGN KEY fk_price_product;
+
+-- 3) Renombrar tablas base
+RENAME TABLE products TO services;
+RENAME TABLE stock_levels TO service_stock_levels;
+RENAME TABLE inventory_movements TO service_movements;
+RENAME TABLE price_history TO service_price_history;
+
+-- 4) Renombrar columnas product_id -> service_id donde aplica
+ALTER TABLE service_movements CHANGE COLUMN product_id service_id BIGINT(20) UNSIGNED NOT NULL;
+ALTER TABLE service_price_history CHANGE COLUMN product_id service_id BIGINT(20) UNSIGNED NOT NULL;
+ALTER TABLE service_stock_levels CHANGE COLUMN product_id service_id BIGINT(20) UNSIGNED NOT NULL;
+
+-- 5) Ajustar índices primarios/únicos si hacía referencia a product_id
+ALTER TABLE service_stock_levels DROP PRIMARY KEY, ADD PRIMARY KEY (service_id);
+
+-- 6) Actualizar FKs a nuevas tablas/columnas
+ALTER TABLE service_movements ADD CONSTRAINT fk_mov_service FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE CASCADE;
+ALTER TABLE service_price_history ADD CONSTRAINT fk_price_service FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE CASCADE;
+ALTER TABLE service_stock_levels ADD CONSTRAINT fk_stock_service FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE CASCADE;
+
+-- 7) Cambiar ENUM en promotions scope_type: 'product' -> 'service'
+ALTER TABLE promotions MODIFY COLUMN scope_type ENUM('service','category') NOT NULL;
+
+-- 8) Recrear vistas usando servicios
+CREATE OR REPLACE VIEW v_service_inventory_value AS
+SELECT s.id AS service_id,
+       s.sku AS sku,
+       s.name AS name,
+       s.category_id AS category_id,
+       ssl.quantity_on_hand AS quantity_on_hand,
+       s.price AS price,
+       s.cost AS cost,
+       ssl.quantity_on_hand * s.price AS total_value_price,
+       ssl.quantity_on_hand * s.cost AS total_value_cost
+FROM services s
+LEFT JOIN service_stock_levels ssl ON ssl.service_id = s.id
+WHERE s.is_active = 1;
+
+CREATE OR REPLACE VIEW v_service_low_stock AS
+SELECT s.id AS service_id,
+       s.sku AS sku,
+       s.name AS name,
+       ssl.quantity_on_hand AS quantity_on_hand,
+       s.min_stock AS min_stock
+FROM services s
+JOIN service_stock_levels ssl ON ssl.service_id = s.id
+WHERE s.is_active = 1
+  AND ssl.quantity_on_hand < s.min_stock;
+
+SET FOREIGN_KEY_CHECKS = @fk_checks;
+
 --
 -- Base de datos: `onoxfri`
 --

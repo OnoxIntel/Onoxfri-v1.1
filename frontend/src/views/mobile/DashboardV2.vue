@@ -5,14 +5,14 @@
         <h1><i class="bi bi-grid-1x2-fill"></i> Panel Principal</h1>
       </div>
 
-      <section class="kpis">
+      <section class="kpis" v-if="!noData">
         <div class="kpi">
-          <div class="kpi-label">Productos</div>
+          <div class="kpi-label">Servicios</div>
           <div class="kpi-value">{{ stats.totalProductos }}</div>
         </div>
         <div class="kpi">
-          <div class="kpi-label">Stock Bajo</div>
-          <div class="kpi-value warn">{{ stats.stockBajo }}</div>
+          <div class="kpi-label">Stock Total</div>
+          <div class="kpi-value">{{ stats.stockTotal }}</div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Empresas</div>
@@ -24,7 +24,7 @@
         </div>
       </section>
 
-      <section class="grid">
+      <section class="grid" v-if="!noData">
         <div class="card">
           <div class="card-header">
             <h3><i class="bi bi-graph-up-arrow"></i> Tendencia de Inventario</h3>
@@ -41,14 +41,42 @@
 
         <div class="card">
           <div class="card-header">
-            <h3><i class="bi bi-bell"></i> Stock Bajo</h3>
+            <h3><i class="bi bi-box-seam"></i> Stock de Servicios</h3>
           </div>
           <div class="card-body list">
-            <div v-if="productosStockBajo.length === 0" class="empty">Sin alertas</div>
-            <div v-for="p in productosStockBajo.slice(0,6)" :key="p.id" class="list-item">
-              <i class="bi bi-exclamation-triangle"></i>
+            <div v-if="productosStock.length === 0" class="empty">Sin datos de stock</div>
+            <div v-for="p in productosStock.slice(0,6)" :key="p.id" class="list-item">
+              <i class="bi bi-box"></i>
               <span class="name">{{ p.name }}</span>
-              <span class="qty">{{ p.stock_actual }} / {{ p.min_stock }}</span>
+              <span class="qty">{{ p.stock }} (min {{ p.min_stock }})</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="bi bi-stars"></i> Top Servicios por Valor</h3>
+          </div>
+          <div class="card-body list">
+            <div v-if="topServicios.length === 0" class="empty">Sin datos</div>
+            <div v-for="(p, idx) in topServicios" :key="idx" class="list-item">
+              <i class="bi bi-star-fill"></i>
+              <span class="name">{{ p.name }}</span>
+              <span class="qty">${{ p.valor.toFixed(2) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="bi bi-people"></i> Clientes</h3>
+          </div>
+          <div class="card-body list">
+            <div v-if="clientesCard.length === 0" class="empty">Sin clientes registrados</div>
+            <div v-for="c in clientesCard" :key="c.id" class="list-item">
+              <i class="bi bi-person-circle"></i>
+              <span class="name">{{ c.name }}</span>
+              <span class="qty">{{ c.meta }}</span>
             </div>
           </div>
         </div>
@@ -66,34 +94,37 @@
           </div>
         </div>
       </section>
+      <div v-if="noData" class="empty-body">
+        <i class="bi bi-grid-1x2-fill"></i>
+        <div class="empty-title">Sé el primero en empezar</div>
+        <div class="empty-sub">Aún no hay datos en el panel</div>
+      </div>
     </main>
   </div>
 </template>
 
 <script setup>
-import { reactive, ref, onMounted, onBeforeUnmount, onActivated, nextTick } from 'vue'
+import { reactive, ref, onMounted, onBeforeUnmount, onActivated, nextTick, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { Chart, registerables } from 'chart.js'
+import apiClient from '@/apiClient'
 
 Chart.register(...registerables)
 
 const router = useRouter()
 
-const stats = reactive({ totalProductos: 0, stockBajo: 0, totalEmpresas: 0, valorInventario: '$0' })
-const productosStockBajo = ref([])
+const stats = reactive({ totalProductos: 0, stockTotal: 0, totalEmpresas: 0, valorInventario: '$0' })
+const productosStock = ref([])
+const topServicios = ref([])
+const clientesCard = ref([])
+const chart = reactive({ valueLabels: [], valueSeries: [], productsLabels: [], productsSeries: [] })
+
 const valueChart = ref(null)
 const productsChart = ref(null)
 let valueChartInstance = null
 let productsChartInstance = null
 
-const recentActivity = ref([
-  { icon: 'bi bi-plus-circle', text: 'Nuevo producto: Laptop Dell Inspiron 15', time: 'Hace 15 min' },
-  { icon: 'bi bi-exclamation-triangle', text: 'Alerta: Stock bajo en Teclado Mecánico RGB', time: 'Hace 1h' },
-  { icon: 'bi bi-pencil-square', text: 'Actualización de precio: Monitor Samsung 27"', time: 'Hace 2h' },
-  { icon: 'bi bi-box-seam', text: 'Pedido recibido: 50 unidades Mouse Logitech', time: 'Hace 3h' },
-  { icon: 'bi bi-person-plus', text: 'Nuevo usuario registrado: Carlos López', time: 'Hace 5h' },
-  { icon: 'bi bi-file-earmark-bar-graph', text: 'Reporte mensual generado exitosamente', time: 'Hace 8h' },
-])
+const recentActivity = ref([])
 
 const createValueChart = () => {
   if (!valueChart.value) return
@@ -103,10 +134,11 @@ const createValueChart = () => {
   valueChartInstance = new Chart(ctx, {
     type: 'line',
     data: {
-      labels: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'],
+      labels: chart.valueLabels.length ? chart.valueLabels : ['Inventario'],
       datasets: [{
         label: 'Valor Inventario ($)',
-        data: [32500, 35200, 38100, 36800, 39500, 41200, 42800, 43500, 44200, 45100, 45780, 45780],
+        data: chart.valueSeries.length ? chart.valueSeries : [Number(String(stats.valorInventario).replace(/[^0-9.]/g, '')) || 0],
+
         borderColor: 'rgba(138, 43, 226, 1)',
         backgroundColor: 'rgba(138, 43, 226, 0.15)',
         borderWidth: 2,
@@ -173,10 +205,11 @@ const createProductsChart = () => {
   productsChartInstance = new Chart(ctx, {
     type: 'bar',
     data: {
-      labels: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'],
+      labels: chart.productsLabels.length ? chart.productsLabels : [],
       datasets: [{
-        label: 'Productos Totales',
-        data: [95, 98, 105, 102, 110, 115, 118, 120, 123, 125, 127, 127],
+        label: 'Valor por Servicio ($)',
+        data: chart.productsSeries.length ? chart.productsSeries : [],
+
         backgroundColor: 'rgba(189, 147, 255, 0.6)',
         borderColor: 'rgba(189, 147, 255, 1)',
         borderWidth: 1.5,
@@ -230,27 +263,94 @@ const createProductsChart = () => {
   })
 }
 
-const load = () => {
-  stats.totalProductos = 127
-  stats.stockBajo = 8
-  stats.totalEmpresas = 1
-  stats.valorInventario = '$45,780'
-  productosStockBajo.value = [
-    { id: 1, name: 'Laptop Dell Inspiron 15', stock_actual: 2, min_stock: 5 },
-    { id: 2, name: 'Mouse Logitech MX Master', stock_actual: 1, min_stock: 10 },
-    { id: 3, name: 'Teclado Mecánico RGB', stock_actual: 0, min_stock: 8 },
-    { id: 4, name: 'Monitor Samsung 27"', stock_actual: 3, min_stock: 6 },
-    { id: 5, name: 'Webcam HD 1080p', stock_actual: 1, min_stock: 4 },
-    { id: 6, name: 'Auriculares Bluetooth', stock_actual: 2, min_stock: 12 },
-    { id: 7, name: 'Cable HDMI 2m', stock_actual: 4, min_stock: 15 },
-    { id: 8, name: 'Hub USB-C 7 puertos', stock_actual: 0, min_stock: 5 }
-  ]
-  
-  setTimeout(() => {
-    createValueChart()
-    createProductsChart()
-  }, 100)
+const load = async () => {
+  try {
+    const dash = await apiClient.get('/dashboard')
+    if (dash?.data?.success) {
+      const k = dash.data.data?.kpis || {}
+      stats.totalProductos = Number(k.total || 0)
+      stats.totalEmpresas = 1
+      const valor = typeof k.valor === 'string' ? k.valor : (Number(k.valor || 0)).toFixed(2)
+      stats.valorInventario = `$${valor}`
+    }
+
+    const services = await apiClient.get('/services')
+    if (services?.data?.success) {
+      const rows = services.data.data || []
+      productosStock.value = rows.map(r => ({
+        id: r.id,
+        name: r.nombre || r.name,
+        stock: r.stock,
+        min_stock: r.stock_minimo || r.min_stock,
+      }))
+      const totalStock = rows.reduce((acc, r) => acc + Number(r.stock || 0), 0)
+      stats.stockTotal = totalStock
+    } else {
+      productosStock.value = []
+      stats.stockTotal = 0
+    }
+
+    const rep = await apiClient.get('/reportes', { params: { limit: 8 } })
+    if (rep?.data?.success) {
+      const low = rep.data.data?.low_stock || []
+      const out = rep.data.data?.out_of_stock || []
+      const top = rep.data.data?.top_value || []
+      chart.productsLabels = top.map(t => t.nombre || t.name)
+      chart.productsSeries = top.map(t => Number(t.valor ?? (t.stock * t.precio) ?? 0))
+      topServicios.value = top.slice(0, 5).map(t => ({
+        name: t.nombre || t.name,
+        valor: Number(t.valor ?? (t.stock * t.precio) ?? 0),
+      }))
+      chart.valueLabels = chart.productsLabels.length ? chart.productsLabels.slice(0, Math.min(8, chart.productsLabels.length)) : ['Inventario']
+      chart.valueSeries = chart.productsSeries.length ? chart.productsSeries.slice(0, Math.min(8, chart.productsSeries.length)) : [Number(String(stats.valorInventario).replace(/[^0-9.]/g, '')) || 0]
+
+      const recent = []
+      for (const r of low) recent.push({ icon: 'bi bi-exclamation-triangle', text: `Stock bajo: ${r.nombre || r.name} (${r.stock}/${r.stock_minimo || r.min_stock})`, time: '' })
+      for (const r of out) recent.push({ icon: 'bi bi-exclamation-octagon', text: `Sin stock: ${r.nombre || r.name}`, time: '' })
+      for (const t of top.slice(0, 3)) recent.push({ icon: 'bi bi-graph-up', text: `Alto valor: ${t.nombre || t.name} ($${Number(t.valor ?? 0).toFixed(2)})`, time: '' })
+      recentActivity.value = recent.slice(0, 10)
+    } else {
+      chart.productsLabels = []
+      chart.productsSeries = []
+      chart.valueLabels = []
+      chart.valueSeries = []
+      recentActivity.value = []
+    }
+
+    const clientes = await apiClient.get('/clientes')
+    if (clientes?.data?.success) {
+      const rows = clientes.data.data || clientes.data || []
+      clientesCard.value = rows.slice(0, 6).map(r => ({
+        id: r.id,
+        name: r.nombre || r.name || r.razon_social || 'Cliente',
+        meta: r.email || r.correo || r.phone || r.telefono || '',
+      }))
+    } else {
+      clientesCard.value = []
+    }
+  } catch {
+    productosStock.value = []
+    topServicios.value = []
+    clientesCard.value = []
+    chart.productsLabels = []
+    chart.productsSeries = []
+    chart.valueLabels = []
+    chart.valueSeries = []
+    recentActivity.value = []
+  } finally {
+    nextTick(() => {
+      setTimeout(() => { createValueChart(); createProductsChart() }, 100)
+    })
+  }
 }
+
+const noData = computed(() => {
+  const inv = String(stats.valorInventario)
+  const invNum = Number(inv.replace(/[^0-9.]/g, '')) || 0
+  const kpisEmpty = Number(stats.totalProductos) === 0 && Number(stats.stockTotal) === 0 && Number(stats.totalEmpresas) === 0 && invNum === 0
+  const listsEmpty = (productosStock.value?.length || 0) === 0 && (recentActivity.value?.length || 0) === 0
+  return kpisEmpty && listsEmpty
+})
 
 onMounted(() => {
   load()
@@ -294,7 +394,6 @@ onBeforeUnmount(() => {
 .mobile-layout { 
   display: flex; 
   flex-direction: column;
-  min-height: 100vh;
   height: 100vh;
   width: 100%;
   max-width: 100vw;
@@ -305,14 +404,13 @@ onBeforeUnmount(() => {
 .mobile-page { 
   position: relative; 
   padding: 16px;
-  padding-bottom: 100px;
+  padding-bottom: 100px; /* espacio para la downbar */
   overflow-y: auto;
-  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
   flex: 1;
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
-  -webkit-overflow-scrolling: touch;
 }
 
 .mobile-page::before {
@@ -411,7 +509,7 @@ onBeforeUnmount(() => {
   border-radius: 14px; 
   overflow: hidden; 
   box-shadow: 0 12px 30px rgba(138,43,226,0.15), inset 0 0 20px rgba(138,43,226,0.06); 
-  transition: transform .25s ease, box-shadow .25s ease; 
+  transition: transform .25s ease, box-shadow .25s ease, transform .2s ease; 
   animation: neon-pulse 8s infinite alternate; 
 }
 
@@ -516,6 +614,24 @@ onBeforeUnmount(() => {
 }
 
 .list-item i { color: #ffffff; }
+
+/* Estado vacío unificado (como en Servicios) */
+.empty-body { 
+  display:flex; 
+  flex-direction:column; 
+  align-items:center; 
+  justify-content:center; 
+  gap:12px; 
+  padding: 60px 20px; 
+  border: 2px dashed rgba(138,43,226,0.35); 
+  border-radius: 16px; 
+  background: rgba(189,147,255,0.08); 
+  min-height: 50vh; 
+  text-align:center 
+}
+.empty-body i { font-size: 2.6rem; color:#bd93ff }
+.empty-title { font-weight: 800; color: #ffffff; font-size: 1.3rem; }
+.empty-sub { font-size: 1rem; color: #c7b8e6; }
 
 @keyframes neon-pulse {
   from { box-shadow: 0 12px 30px rgba(138,43,226,0.15), inset 0 0 20px rgba(138,43,226,0.06); }

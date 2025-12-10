@@ -475,15 +475,15 @@ onMounted(() => {
 <style scoped>
 /* Contenedor principal de landing */
 .landing-container {
-  height: 100vh;
+  height: 100vh; /* Ocupa todo el alto del viewport y hace scroll interno */
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
   position: relative;
-  z-index: 2;
-  overflow-y: auto;
+  z-index: 2; /* Asegura que el contenido esté sobre el fondo */
+  overflow-y: auto; /* Permite el scroll solo dentro del landing */
   overflow-x: hidden;
 }
 

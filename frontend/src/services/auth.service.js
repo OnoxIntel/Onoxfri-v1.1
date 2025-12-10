@@ -34,25 +34,6 @@ export const authService = {
   },
 
   /**
-   * Registra un usuario.
-   * @param {object} payload - { email, password, roleId, nombre, apellido, nombre_usuario, nombre_empresa }
-   */
-  async register(payload) {
-    const response = await apiClient.post('/auth/register.php', payload);
-    if (response.data.token) {
-      localStorage.setItem('onoxfri_token', response.data.token);
-      localStorage.setItem('onoxfri_user', JSON.stringify(response.data.user));
-      try {
-        const rolePlain = response.data.user?.role || response.data.user?.role_name || '';
-        if (rolePlain) localStorage.setItem('onoxfri_role', rolePlain);
-      } catch {}
-      const expiresAt = Date.now() + 20 * 60 * 1000;
-      localStorage.setItem('onoxfri_token_exp', String(expiresAt));
-    }
-    return response.data;
-  },
-
-  /**
    * Cambia la contraseña del usuario autenticado.
    * Requiere token (se envía por interceptor Authorization).
    * @param {{ currentPassword: string, newPassword: string }} payload
